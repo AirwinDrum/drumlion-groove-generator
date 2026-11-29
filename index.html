@@ -18802,7 +18802,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261126-170237';
+  var DL_BUILD = '20261129-154514';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -19886,6 +19886,31 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
   });
   window.addEventListener('pagehide', _iosBgStop);
 
+  // Bildschirm wach halten, solange eine Übung läuft (29.11.2026). Wer spielt, fasst das Gerät nicht an –
+  // ohne das sperrt das iPad nach der Auto-Sperre (Standard 2 Min.), und _iosBgStop hält den Player an.
+  // Im Systeme.io-iFrame nur mit allow="… screen-wake-lock" am iFrame `dlPlayer`; sonst schlägt es still fehl.
+  var _wl = null, _wlWant = false;
+  function _wakeOn() {
+    _wlWant = true;
+    if (_wl || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+    try {
+      navigator.wakeLock.request('screen').then(function(l) {
+        if (!_wlWant) { l.release().catch(function() {}); return; }
+        _wl = l;
+        l.addEventListener('release', function() { if (_wl === l) _wl = null; });
+      }).catch(function() {});
+    } catch (e) {}
+  }
+  function _wakeOff() {
+    _wlWant = false;
+    var l = _wl; _wl = null;
+    if (l) { try { l.release().catch(function() {}); } catch (e) {} }
+  }
+  // Beim Verlassen gibt der Browser die Sperre selbst frei; beim Zurückkommen neu holen
+  document.addEventListener('visibilitychange', function() {
+    if (document.visibilityState === 'visible' && _wlWant) _wakeOn();
+  });
+
   function initA() {
     _iosPlayback();
     // Safari meldet nach dem Wechsel zu YouTube oder einer anderen App „interrupted“ und bleibt dann stumm,
@@ -20224,7 +20249,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
   // Stimme wie die Ansage „Timing training" (_sayPickVoice), sonst Standard.
   function speakBeat(num, when) {
     if (aCtx && _vHas(num)) { _vPlay(num, when, _voiceVol); return; }
-    if (!aCtx || typeof window.speechSynthesis === 'undefined') return;
+    if (!aCtx || !_sayOk()) return;   // auf iOS keine Browser-Sprachausgabe (siehe _sayOk)
     var delay = Math.max(0, (when - aCtx.currentTime) * 1000 - 40);
     setTimeout(function() {
       if (!playing) return;
@@ -21930,7 +21955,13 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
                     'next_round','last_round','get_ready'];
   var _vBuf = {}, _vReq = {}, _vSrcs = [];
   function _vLang() { return VOICE_LANGS.indexOf(DL_LANG) >= 0 ? DL_LANG : null; }
-  function _vKey(w) { var l = _vLang(); return l ? l + '_' + String(w) : null; }
+  // Ansagen auf iPhone/iPad immer als Sarah-MP3 (auch bei Deutsch usw.): Die Browserstimme ist dort aus (siehe _sayOk),
+  // die Ansagen waren ohnehin englisch (Erwin 29.11.2026: „die soll aber da sein“). Zähler bleiben wie bisher.
+  var VOICE_ANN = ['timing_training', 'short_break', 'next_round', 'last_round', 'get_ready'];
+  function _vKey(w) {
+    var l = _vLang() || (_isIOS() && VOICE_ANN.indexOf(String(w)) >= 0 ? 'en' : null);
+    return l ? l + '_' + String(w) : null;
+  }
   function _vLoad(w) {
     var k = _vKey(w);
     if (!k || _vBuf[k] || _vReq[k] || !aCtx) return;
@@ -22082,7 +22113,12 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
   // Web-Audio-Zeit und Sprache laufen über dieselbe Ausgabe; Bluetooth-Verzug
   // trifft beide gleich, deshalb kein Latenzausgleich.
   var _sayTimer = null, _sayUnlocked = false, _sayVoice = null;
-  function _sayOk() { return typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined'; }
+  // Nie auf iPhone/iPad (User-Meldung 29.11.2026: Wiedergabe stoppt beim Wechsel auf „Click only“, teils schon beim
+  // Einzählen, mehrere Browser auf dem iPad). Genau dort kam vorher eine Browser-Ansage („Timing training“, „Get ready.“,
+  // die stumme Freischaltung beim Start). Seit Ton im Modus „playback“ (25.11.) unterbricht die iOS-Sprachausgabe den
+  // Web-Ton, die Audio-Uhr bleibt stehen und mit ihr der Player. Auf iOS kommen die Ansagen deshalb als Sarah-MP3
+  // über Web Audio (VOICE_ANN in _vKey), in jeder Sprache.
+  function _sayOk() { return !_isIOS() && typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined'; }
   function _sayPickVoice() {
     if (_sayVoice) return _sayVoice;
     try {
@@ -22274,6 +22310,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
   }
 
   function _rampFinish() {
+    _wakeOff();
     _statsDrain(Infinity); _statQ.length = 0; _statsCommit(true);
     playing = false;
     _visReset();
@@ -22340,6 +22377,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
     _showFeedback(false);
     initA();
     _sayUnlock();
+    _wakeOn();
     blocks  = getBlocks(tBpm);
     pauses  = getPauses(tBpm, blocks.length);
     bIdx=0; beat=0; bar=0; playing=true; phase='countIn';
@@ -22418,6 +22456,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
     if (intId) clearInterval(intId);
     function ciScheduleLoop() {
       if (!playing) return;
+      if (aCtx && aCtx.state !== 'running') _audioWake();   // wie in scheduleLoop (29.11.2026)
       while (ciNextTime < aCtx.currentTime + CI_SCHEDULE_AHEAD) {
         if (ci >= seq.length) {
           clearInterval(intId);
@@ -22671,6 +22710,9 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
 
     function scheduleLoop() {
       if (!playing) return;
+      // Steht die Audio-Uhr (iOS „interrupted“/„suspended“), plant der Player nichts mehr und wirkt
+      // eingefroren. Dann wieder anstoßen (29.11.2026).
+      if (aCtx && aCtx.state !== 'running') _audioWake();
       _visDrain(); // Fallback, falls rAF gedrosselt ist (Tab im Hintergrund)
       while (nextBeatTime < aCtx.currentTime + SCHEDULE_AHEAD) {
         tickAndRender(beat, bar, nextBeatTime);
@@ -22731,7 +22773,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
       ov.style.display = 'flex';
     }
     if (aCtx && pd >= 5) {
-      if (_vActive()) {   // „Short break.“ … „Next round.“ / „Last round.“ – das Tempo steht groß auf dem Bildschirm
+      if (_vActive() || _vHas('short_break')) {   // „Short break.“ … „Next round.“ / „Last round.“ – das Tempo steht groß auf dem Bildschirm
         var _t0 = aCtx.currentTime + 0.3, _d = _vPlay('short_break', _t0);
         _vPlay(last ? 'last_round' : 'next_round', _t0 + (_d || 0.8) + 0.25);
       }
@@ -22741,7 +22783,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
     intId = setInterval(function() {
       left--; setCountdown(left);
       var n = document.getElementById('dgPauseN'); if (n && left > 0) n.textContent = String(left);
-      if (left === 3 && aCtx) { if (_vActive()) _vPlay('get_ready', aCtx.currentTime); else _sayAt('Get ready.', aCtx.currentTime); }
+      if (left === 3 && aCtx) { if (_vActive() || _vHas('get_ready')) _vPlay('get_ready', aCtx.currentTime); else _sayAt('Get ready.', aCtx.currentTime); }
       if (left <= 0) { clearInterval(intId); hidePauseOv(); startCountIn(); }
     }, 1000);
   }
@@ -23698,6 +23740,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
   }
 
   function finishExercise() {
+    _wakeOff();
     if (_freeMode) { _finishFree(); return; }
     playDoneSound();
     playing=false; _visReset(); phase='done'; bIdx=blocks.length;
@@ -23723,6 +23766,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
   }
 
   function stopExercise() {
+    _wakeOff();
     _musStop();
     _showFeedback(false);
     if (aCtx) _statsDrain(aCtx.currentTime);
