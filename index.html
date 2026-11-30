@@ -18886,7 +18886,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261130-125735';
+  var DL_BUILD = '20261130-130501';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -29937,6 +29937,13 @@ body.tr-on #syncBar { display: none !important; }
       if (P) { P.at = Date.now(); _placeInto(P, false); }
       else _cState.placeNo = 1;
       _saveState();
+    } else if (L >= LT_PLACE_MIN && st && _placeParse(st.code)) {
+      // Test in der Probe wiederholt: neue Einstufung hebt nur an, Gespieltes bleibt (wie der Nachtest)
+      var Q = _placeParse(st.code);
+      Q.at = Date.now();
+      _placeInto(Q, true);
+      delete _cState.placeNo;
+      _saveState();
     }
     _trLog('trial_start');
     _ltClose();
@@ -29963,7 +29970,7 @@ body.tr-on #syncBar { display: none !important; }
     document.documentElement.style.overflow = 'hidden';
     _lt.bar.style.width = '100%';
     var c = _ltCard();
-    _ltAdd(c, 'div', 'lt-kick', 'Your personal course');
+    _ltAdd(c, 'div', 'lt-kick', 'Ready when you are');   // kein I18N-Schlüssel: die Probe bleibt durchgehend englisch
     _ltAdd(c, 'h2', 'lt-h', 'Level ' + P.L + '. Your first lesson is ready.');
     _ltAdd(c, 'p', 'lt-p', "Built from your level test: what you already know goes by quickly, new material starts at your level.");
     var row = _ltAdd(c, 'div', 'lt-row');
@@ -29994,7 +30001,7 @@ body.tr-on #syncBar { display: none !important; }
       e.addEventListener('click', function() { if (a.fn) a.fn(); k.remove(); });
     });
     if (!acts || !acts.length) {
-      var ok = _ltAdd(row, 'button', 'lt-link', 'Got it');
+      var ok = _ltAdd(row, 'button', 'lt-link', 'Okay');   // nicht „Got it“ (I18N-Schlüssel, würde übersetzt)
       ok.type = 'button';
       ok.addEventListener('click', function() { k.remove(); });
     }
