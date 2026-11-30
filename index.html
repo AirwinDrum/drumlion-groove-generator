@@ -1214,16 +1214,11 @@ body.ramp-mode .dg-inner { min-height: 0; padding-top: 0; padding-bottom: 12px; 
   font-size: 15px; color: var(--dl-gold-ink); white-space: nowrap; font-variant-numeric: tabular-nums;
   letter-spacing: 0.3px;
 }
-/* DEV-Schriften doppelt so groß und weiß (Erwin, 30.11.2026: „mach die schriften im DEV alle mindestens doppelt so groß
-   und komplett weiß“) */
-.dev-tempo { max-width: 960px; gap: 14px; padding: 10px 16px; }
-.dev-tempo, .dev-tempo-lbl, .dev-tempo-unit, .dev-tempo-range, .dev-tempo-edit, #dgDevRangeMsg { font-size: 30px; color: #fff; }
-.dev-tempo-lbl { letter-spacing: 2px; }
-.dev-tempo input[type=number] { width: 110px; font-size: 30px; padding: 4px 8px; color: #fff; background: #111; border-color: rgba(255,255,255,0.4); }
-.dev-tempo-edit { gap: 12px; }
-.dev-tempo-edit button { font-size: 28px; padding: 6px 16px; color: #fff; background: #222; border-color: rgba(255,255,255,0.5); }
+/* DEV-Tempo-Bereich: Schrift weiß (Erwin, 30.11.2026), Größe wieder wie vorher („den rest kannst du wieder kleiner machen“) */
+.dev-tempo, .dev-tempo-lbl, .dev-tempo-unit, .dev-tempo-range, .dev-tempo-edit, #dgDevRangeMsg { color: #fff; }
+.dev-tempo input[type=number] { color: #fff; }
+.dev-tempo-edit button { color: #fff; }
 #dgDevRangeSave { background: transparent; border-color: #C9A84C; color: #fff; }
-.dev-tempo-range { white-space: normal; }
 /* Dev-Picker (Taste D: Exercise Picker, Course Map, Ranges) groß und weiß (Erwin, 30.11.2026: „ich meine vor allem die schrift
    in der grooves übersicht und so. da erkennt man garnichts“). Die Inline-Größen 13–14 px werden hier überschrieben. */
 #devPicker, #devPicker * { color: #fff !important; }
@@ -19308,7 +19303,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261130-184612';
+  var DL_BUILD = '20261130-184725';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
