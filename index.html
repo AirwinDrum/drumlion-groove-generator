@@ -18075,47 +18075,13 @@ body.tr-on #syncBar { display: none !important; }
     (completed || []).forEach(function(id) { k[id] = 1; });
     return k;
   }
-  // Eingestuft (Erwin, 30.11.2026: „die ersten übungen sind trotzdem zu einfach … die viel zu einfachen übungen gut
-  // verteilt druntermischen, oder sogar welche streichen“): Reihenfolge nach dem eigenen Level statt nach dem Pool.
-  //   · erstes Vorkommen im Kurs ab PLACE_FRONT × Level = auf Höhe → zuerst, der Reihe nach
-  //   · darunter = Wiederholung → nur jede PLACE_MIX. neue Übung
-  //   · letztes Vorkommen unter PLACE_FAR × Level = weit darunter → erst ab dem Mittelfeld des eigenen Kurses
-  //     (PLACE_FAR_AT × `place.tot` gespielt), dann im Wechsel mit den Wiederholungen eingestreut
-  //     (Erwin: „vielleicht nicht ganz ans ende, sonder irgendwo im mittelfeld?“). Zählt im Kursumfang mit.
-  // Nur für den Stand in `_cState` (nicht für frische Kategorien aus `_initCat`), nur ab LT_PLACE_MIN.
-  var PLACE_FRONT = 0.8, PLACE_FAR = 0.5, PLACE_MIX = 3, PLACE_FAR_AT = 0.4;
-  function _placeIntro(cat, cs, completed) {
-    var P = _cState && _cState.place;
-    if (!P || !(P.L >= LT_PLACE_MIN) || !_cState.cats || _cState.cats[cat] !== cs) return undefined;
-    var La = (P.a && P.a[cat] != null) ? P.a[cat] : P.L;
-    if (!(La >= LT_PLACE_MIN)) return undefined;
-    var known = {};
-    ['active', 'park', 'adv'].forEach(function(l) { (cs[l] || []).forEach(function(e) { known[e.id] = 1; }); });
-    (completed || []).forEach(function(id) { known[id] = 1; });
-    var M = _placeMap(), pool = _catPool[cat] || [], front = null, unk = null, rev = null, far = null;
-    for (var i = 0; i < pool.length; i++) {
-      var ex = pool[i];
-      if (known[ex.id] || !_subUnlocked(ex)) continue;
-      var f = M.f[ex.id], l = M.l[ex.id];
-      if (f == null) { if (!unk) unk = ex; }
-      else if (f >= La * PLACE_FRONT) { if (!front) front = ex; }
-      else if (l < La * PLACE_FAR) { if (!far) far = ex; }
-      else if (!rev) rev = ex;
-      if (front && rev) break;
-    }
-    cs.plN = (cs.plN || 0) + 1;
-    var mid = (_cState.total || 0) >= (P.tot || 0) * PLACE_FAR_AT;
-    var easy = (mid && far && (!rev || (cs.plN / PLACE_MIX) % 2 === 0)) ? far : rev;
-    var pick = (cs.plN % PLACE_MIX === 0 && easy) ? easy : (front || unk || rev || far);
-    if (pick && cs.skip) { var si = cs.skip.indexOf(pick.id); if (si >= 0) cs.skip.splice(si, 1); }
-    return pick || null;
-  }
+  // 30.11.2026: Eine Reihenfolge nach Level (_placeIntro, Übungen auf Höhe zuerst) war für ein paar Stunden live und ist
+  // zurückgenommen (Erwin: „hat grade bei einem schüler garnicht gut geklappt. mach es doch wieder rückgängig“).
+  // Eingestufte beginnen wieder bei Übung 1, nur im passenden Tempo. Aufräumen der betroffenen Stände: _sanitizeCourse/_plRedo.
   function _introNext(cat, cs, completed) {
     var pool = _catPool[cat] || [];
     if (!cs.skip) cs.skip = [];
     if (!completed) completed = (_cState && _cState.completed) || [];
-    var _pi = _placeIntro(cat, cs, completed);
-    if (_pi !== undefined) return _pi;
     var known = _knownIds(cs, completed);
     for (var i = 0; i < cs.skip.length; i++) {
       var sid = cs.skip[i];
@@ -18742,6 +18708,19 @@ body.tr-on #syncBar { display: none !important; }
       (cs.adv || []).forEach(function(en) { if (en) { delete en.adv; cs.park.push(en); } });
       delete cs.adv;
     });
+    // Rücknahme der Reihenfolge nach Level (30.11.2026 abends): Stände mit dem Merker cs.plN bekommen ihre Arbeitssätze
+    // neu, wieder ab Übung 1. Das Tempo nach der Einstufung setzt danach _plRedo. Lektionen, Minuten, Fertiges bleiben.
+    var _plR = false;
+    Object.keys(p.cats).forEach(function(c) {
+      var cs = p.cats[c];
+      if (!cs || typeof cs.plN !== 'number') return;
+      var had = (cs.active && cs.active.length) || (cs.park && cs.park.length);
+      cs.active = []; cs.park = []; cs.skip = []; cs.introIdx = 0; cs.sinceNew = 0;
+      delete cs.plN;
+      if (had) { var nx = _introNext(c, cs, p.completed || []); if (nx) cs.active.push({ id: nx.id, bpmStep: 0 }); }
+      _plR = true;
+    });
+    if (_plR) p.plRedo = 1;
     // Position im Pool aus den bekannten Übungen bestimmen: so viele, wie am
     // Anfang des Pools lückenlos bekannt sind. Ohne Umsortieren ist das exakt
     // der alte Wert; nach einem Umsortieren kommen vorgezogene, noch unbekannte
@@ -18890,7 +18869,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261130-160501';
+  var DL_BUILD = '20261130-174654';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -28748,17 +28727,6 @@ body.tr-on #syncBar { display: none !important; }
   // keep: laufende Übungen nur anheben, fertige bleiben fertig, das Bisherige zählt mit.
   function _placeInto(P, keep) {
     _cState.place = P;
-    // Frischer Kurs (noch keine Lektion): Arbeitssätze gleich nach dem Level neu aufstellen, statt bei Übung 1
-    // anzufangen (30.11.2026, siehe _placeIntro). Rudiments füllen sich wie bisher von selbst.
-    if (!keep && !((_cState.total || 0) > 0) && P.L >= LT_PLACE_MIN) {
-      Object.keys(_catPool).forEach(function(cat) {
-        var cs = _cState.cats[cat];
-        if (!cs || cat === 'rudiments') return;
-        cs.active = []; cs.park = []; cs.plN = 0;
-        var nx = _introNext(cat, cs, _cState.completed || []);
-        if (nx) cs.active.push({ id: nx.id, bpmStep: 0 });
-      });
-    }
     Object.keys(_catPool).forEach(function(cat) {
       var cs = _cState.cats[cat];
       if (cs) ['active', 'park'].forEach(function(k) {
@@ -28849,8 +28817,19 @@ body.tr-on #syncBar { display: none !important; }
     return null;
   }
   // Erster Start ohne Fortschritt: läuft erst nach dem Abgleich mit dem Server
+  // Tempo nach der Einstufung für zurückgesetzte Arbeitssätze (siehe _sanitizeCourse, 30.11.2026)
+  function _plRedo() {
+    if (!_cState || !_cState.plRedo) return;
+    delete _cState.plRedo;
+    if (_cState.place && LESSONS_PER_LEVEL > 0) _placeInto(_cState.place, true);
+    _saveState();
+    if (_syncReady()) _syncPush(false, true);
+    _loadCurrentLesson(false);
+    _updateLevelUI();
+  }
   function _placeGate() {
     if (_gateBlocked) return;
+    _plRedo();
     // Vor dem 13.11.2026 eingestuft: Der Kursumfang rechnete mit dem Schnelldurchlauf bekannter Übungen; neu berechnen
     // 17.11.2026: Rudiment-Bänder ändern die Stufenzahl → noch einmal neu rechnen (tv 3)
     if (_cState && _cState.place && _cState.place.tv !== 4) {
@@ -30123,6 +30102,7 @@ body.tr-on #syncBar { display: none !important; }
     var login = _ltAdd(row, 'a', 'lt-link', 'Already a member? Log in');
     login.href = 'https://www.drumlion.com/login'; login.target = '_top'; login.rel = 'noopener';
   }
+  setTimeout(function() { try { _plRedo(); } catch (e) {} }, 0);
   try {
     // Vorerst nur auf Dev-Geräten (Erwin: „Level Test noch nicht bitte“, 02.11.2026)
     if (new URLSearchParams(window.location.search).get('test') === '1') setTimeout(function() { if (!_placeFromLink(new URLSearchParams(window.location.search).get('p')) && !_trResume()) _ltOpen(); }, 0);
