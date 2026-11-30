@@ -17801,7 +17801,11 @@ body.tr-on #syncBar { display: none !important; }
   // • Innerhalb Kategorie: Round-Robin, dieselbe nie zweimal hintereinander
   // ============================================================
 
-  var STEPS_PER_NEW_EX  = 5;   // alle N Kategorie-Erscheinungen → neue Übung
+  var STEPS_PER_NEW_EX  = 5;   // alle N Kategorie-Erscheinungen → neue Übung (nur noch Note Reading, siehe _stepsPerNew)
+  // Spirale schneller (Erwin, 30.11.2026: „Können wir die spirale sich schneller drehen lassen?“ → „alles außer Noten, die werden
+  // ja wirklich abgeschlossen“): neue Übung schon nach 3 geschafften Tempostufen der Säule. Note Reading bleibt bei 5.
+  var STEPS_PER_NEW_FAST = 3;
+  function _stepsPerNew(cat) { return cat === 'notes' ? STEPS_PER_NEW_EX : STEPS_PER_NEW_FAST; }
   // Note Reading: immer mindestens drei Staves gleichzeitig (Erwin, 20.10.2026).
   // Die Staves haben nur 3–6 Stufen — mit „neue Übung alle 5 Stufen" lief jede
   // allein bis zum Ende, dieselbe kam mehrmals hintereinander statt gemischt.
@@ -18001,7 +18005,7 @@ body.tr-on #syncBar { display: none !important; }
     if (!cs.park) cs.park = [];
     var minA = (cat === 'notes') ? NOTES_MIN_ACTIVE : 1, max = _maxActive(cat), guard = 0;
     while (cs.active.length < max && guard++ < 50) {
-      var wantNew = (cs.sinceNew || 0) >= STEPS_PER_NEW_EX || cs.active.length < minA;
+      var wantNew = (cs.sinceNew || 0) >= _stepsPerNew(cat) || cs.active.length < minA;
       var nx = wantNew ? _introNext(cat, cs, completed) : null;
       if (nx) { cs.active.push(_placeEntry(nx.id, cat)); cs.sinceNew = 0; continue; }
       var back = null;
@@ -18870,7 +18874,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261130-175342';
+  var DL_BUILD = '20261130-182149';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -28514,7 +28518,7 @@ body.tr-on #syncBar { display: none !important; }
       var minA = c === 'notes' ? NOTES_MIN_ACTIVE : 1;
       while (cs.active.length < _maxActive(c)) {
         var canNew = cs.intro < cs.pool.length;
-        if (canNew && (cs.sinceNew >= STEPS_PER_NEW_EX || cs.active.length < minA)) {
+        if (canNew && (cs.sinceNew >= _stepsPerNew(c) || cs.active.length < minA)) {
           cs.active.push({ id: cs.pool[cs.intro].id, s: 0, q: 0 }); cs.intro++; cs.sinceNew = 0;
         } else if (cs.park.length) { var back = cs.park.shift(); back.q = 0; cs.active.push(back); }
         else break;
