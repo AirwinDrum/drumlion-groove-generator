@@ -1224,6 +1224,12 @@ body.ramp-mode .dg-inner { min-height: 0; padding-top: 0; padding-bottom: 12px; 
 .dev-tempo-edit button { font-size: 28px; padding: 6px 16px; color: #fff; background: #222; border-color: rgba(255,255,255,0.5); }
 #dgDevRangeSave { background: transparent; border-color: #C9A84C; color: #fff; }
 .dev-tempo-range { white-space: normal; }
+/* noch dreimal so groß (Erwin, 30.11.2026: „Mach die schriftart im DEV noch drei mal größer“) → 90 px */
+.dev-tempo { max-width: 100%; }
+.dev-tempo, .dev-tempo-lbl, .dev-tempo-unit, .dev-tempo-range, .dev-tempo-edit, #dgDevRangeMsg { font-size: 90px; line-height: 1.1; }
+.dev-tempo input[type=number] { width: 260px; font-size: 90px; }
+.dev-tempo-edit button { font-size: 80px; padding: 8px 24px; }
+.dev-tempo input[type=range] { flex-basis: 100%; height: 40px; }
 
 /* Kopfzeile rechts: Stats und Einstellungen als eine Gruppe */
 .ni-tools { display: flex; align-items: center; gap: 6px; }
@@ -2676,6 +2682,8 @@ body.tr-on #syncBar { display: none !important; }
         <input type="number" id="dgDevStep" min="1" max="60" step="1" aria-label="Schrittweite">
         <button type="button" id="dgDevRangeSave">Festlegen</button>
         <button type="button" id="dgDevRangeCopy">Liste kopieren</button>
+        <button type="button" id="dgDevGrid">Im Grid-Editor öffnen</button>
+        <button type="button" id="dgDevExCopy">Geänderte Übungen kopieren</button>
         <span id="dgDevRangeMsg"></span>
       </div>
     </div>
@@ -6510,6 +6518,369 @@ body.tr-on #syncBar { display: none !important; }
       [{inst:'hhAccent',line:-0.5,head:'x'}],
       [{inst:'kick',line:3.5,head:'oval'},{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
       [{inst:'hhAccent',line:-0.5,head:'x'}]
+    ]},
+    // 16th Note Bassdrum Grooves — Groove 661–680 (id 2421–2440), Erwin 30.11.2026: „16th Notes Bassdrum Grooves: Bau die mal“
+    // (Plan Nr. 7, Achtel-Hi-Hat, 50–120). Snare auf 2 und 4, Bassdrum auf der 1 plus 16tel-Positionen (e, &, a),
+    // erst einzelne, dann Paare und Kombinationen. Platz im Kurs: nach Hi-Hat Openings 2.
+    {id:2421, cat:'grooves', name:'Groove 661', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2422, cat:'grooves', name:'Groove 662', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2423, cat:'grooves', name:'Groove 663', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2424, cat:'grooves', name:'Groove 664', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}]
+    ]},
+    {id:2425, cat:'grooves', name:'Groove 665', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2426, cat:'grooves', name:'Groove 666', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2427, cat:'grooves', name:'Groove 667', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2428, cat:'grooves', name:'Groove 668', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2429, cat:'grooves', name:'Groove 669', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2430, cat:'grooves', name:'Groove 670', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2431, cat:'grooves', name:'Groove 671', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2432, cat:'grooves', name:'Groove 672', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2433, cat:'grooves', name:'Groove 673', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2434, cat:'grooves', name:'Groove 674', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2435, cat:'grooves', name:'Groove 675', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2436, cat:'grooves', name:'Groove 676', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2437, cat:'grooves', name:'Groove 677', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2438, cat:'grooves', name:'Groove 678', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      []
+    ]},
+    {id:2439, cat:'grooves', name:'Groove 679', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}]
+    ]},
+    {id:2440, cat:'grooves', name:'Groove 680', noteValue:'sixteenth', hihatHands:'one', catLabel:'16th Note Bassdrum Grooves', minBPM:50, maxBPM:120, step:10, beats:[
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}],
+      [{inst:'kick',line:3.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'snare',line:1.5,head:'oval'},{inst:'hh',line:-0.5,head:'x'}],
+      [],
+      [{inst:'hh',line:-0.5,head:'x'}],
+      [{inst:'kick',line:3.5,head:'oval'}]
     ]},
 
         // ── 16TH NOTE HI-HAT GROOVES (downbeat accents) (351–370, Groove 201–220) ──
@@ -17792,6 +18163,59 @@ body.tr-on #syncBar { display: none !important; }
     } catch(e) {}
   })();
 
+  // Dev: im Grid-Editor geänderte Übungen (Erwin, 30.11.2026: „jede Übung im DEV auch direkt im Grid editor öffnen …
+  // damit ich direkt anpassungen vornehmen kann“). Gelten nur auf dem Gerät, auf dem sie geändert wurden, bis sie im
+  // Code stehen. `base` = Takte zum Zeitpunkt der Änderung: Ändert sich der Code danach anders, gilt der Code
+  // (keine alten Stände über neue legen). Nur bekannte Klänge, Zeile und Kopf kommen aus DRUM_MAP.
+  var DEV_EXOV_KEY = 'drumlion_dev_exov';
+  var DEV_NOTE_VALUES = ['quarter', 'eighth', 'triplet', 'sixteenth', 'sixteenthTriplet', 'thirtysecond'];
+  function _devExovStore() {
+    try { var o = JSON.parse(localStorage.getItem(DEV_EXOV_KEY) || '{}'); return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {}; } catch (e) { return {}; }
+  }
+  function _devCleanBeats(arr) {
+    if (!Array.isArray(arr) || !arr.length || arr.length > 64) return null;
+    return arr.map(function(sl) {
+      return (Array.isArray(sl) ? sl : []).filter(function(n) { return n && typeof n.inst === 'string' && DRUM_MAP[n.inst]; }).map(function(n) {
+        var d = DRUM_MAP[n.inst], o = { inst: n.inst, line: d.line, head: d.head };
+        if (n.quarter) o.quarter = true;
+        if (n.eighth) o.eighth = true;
+        return o;
+      });
+    });
+  }
+  function _devCleanStick(arr, len) {
+    if (!Array.isArray(arr)) return null;
+    var o = arr.slice(0, len).map(function(x) { return (x === 'R' || x === 'L') ? x : ''; });
+    return o.some(Boolean) ? o : null;
+  }
+  function _devExSig(ex) {   // Takte als Klang-Listen, für den Vergleich mit `base`
+    var f = function(b) { return Array.isArray(b) ? b.map(function(sl) { return (sl || []).map(function(n) { return n.inst; }).sort().join('+'); }).join('|') : ''; };
+    return f(ex.beats) + '#' + f(ex.beats2);
+  }
+  function _devExovApply(ex, ov) {
+    var b = _devCleanBeats(ov.beats);
+    if (!b) return false;
+    ex.beats = b;
+    var b2 = _devCleanBeats(ov.beats2);
+    if (b2) ex.beats2 = b2; else delete ex.beats2;
+    var s1 = _devCleanStick(ov.stickings, b.length);
+    if (s1) ex.stickings = s1; else delete ex.stickings;
+    var s2 = b2 ? _devCleanStick(ov.stickings2, b2.length) : null;
+    if (s2) ex.stickings2 = s2; else delete ex.stickings2;
+    if (DEV_NOTE_VALUES.indexOf(ov.noteValue) !== -1) ex.noteValue = ov.noteValue;
+    return true;
+  }
+  (function _applyDevExov() {
+    var o = _devExovStore();
+    Object.keys(o).forEach(function(k) {
+      var ex = EXERCISES.find(function(e) { return String(e.id) === k; }), ov = o[k];
+      if (!ex || !ov) return;
+      var cur = _devExSig(ex);
+      if (typeof ov.base === 'string' && ov.base !== cur) return;   // Code hat sich inzwischen anders geändert
+      _devExovApply(ex, ov);
+    });
+  })();
+
   // Level-Berechnung: content-basiert, dynamisch an Gesamtmenge angepasst
   var TOTAL_CONTENT_LESSONS = _calcTotalContentLessons();
   // Level-Größe folgt dem Kurs: Gesamtstufen ÷ 100 Level (Erwin, 21.09.2026:
@@ -17847,7 +18271,7 @@ body.tr-on #syncBar { display: none !important; }
   [4, 'Hi-Hat Openings 2', 'Achtel Bassdrum und Achtel Öffnungen', 50, 140, ['Hi-Hat Openings 2']],
   [5, 'Hi-Hat Openings 3', 'Mit 16tel Bassdrums', 50, 120, []],
   [6, 'Hi-Hat Openings 4', 'Mit 16tel Hi-Hat Öffnungen', 45, 110, []],
-  [7, '16th Notes Bassdrum Grooves', 'Achtel Hi-Hat', 50, 120, []],
+  [7, '16th Notes Bassdrum Grooves', 'Achtel Hi-Hat', 50, 120, ['16th Note Bassdrum Grooves']],
   [8, '16th Notes Hi-Hat Grooves 1 (One Handed)', 'Achtel Bassdrum', 40, 90, ['16th Note Hi-Hat Grooves (downbeat accents)']],
   [9, '16th Notes Hi-Hat Grooves (One Handed)', '16tel Bassdrum', 40, 85, []],
   [10, '16th Notes Hi-Hat Grooves 1 (Two Handed)', 'Achtel Bassdrum', 50, 110, ['16th Note Hi-Hat Grooves (alternating)']],
@@ -18884,7 +19308,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261130-183029';
+  var DL_BUILD = '20261130-184252';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -24007,8 +24431,62 @@ body.tr-on #syncBar { display: none !important; }
     var sv = document.getElementById('dgDevRangeSave'), cp = document.getElementById('dgDevRangeCopy');
     if (sv) sv.addEventListener('click', _devRangeSave);
     if (cp) cp.addEventListener('click', _devRangeCopy);
+    var gr = document.getElementById('dgDevGrid'), ec = document.getElementById('dgDevExCopy');
+    if (gr) gr.addEventListener('click', _devOpenGrid);
+    if (ec) ec.addEventListener('click', _devExovCopy);
     _devTempoSync();
   })();
+  // Aktuelle Übung als Song „EX <id> · <Name>“ im Grid-Editor öffnen (Takt 1 = beats, Takt 2 = beats2)
+  function _devOpenGrid() {
+    if (!GROOVE || !_premium()) return;
+    var ex = EXERCISES.find(function(e) { return e.id === GROOVE.id; }) || GROOVE;
+    if (!Array.isArray(ex.beats) || !ex.beats.length) { _devRangeMsg('Diese Übung hat keine Takte für den Grid-Editor'); return; }
+    var q = ex.beatsPerBar || 4, src = [ex.beats], lost = 0;
+    if (Array.isArray(ex.beats2) && ex.beats2.length) src.push(ex.beats2);
+    if (!_sbData) _sbLoad();
+    var bars = [];
+    for (var bi = 0; bi < src.length; bi++) {
+      var n = src[bi].length;
+      if (SB_SIGS.indexOf(q) === -1 || SB_GRIDS.indexOf(n * 4 / q) === -1) { _devRangeMsg('Raster dieser Übung passt nicht in den Grid-Editor'); return; }
+      var bar = _sbEmptyBar(n);
+      if (q !== 4) bar.q = q;
+      src[bi].forEach(function(sl, i) {
+        var seen = {};
+        (sl || []).forEach(function(nn) {
+          var r = SB_ROW_OF[nn && nn.inst];
+          if (r == null || seen[r]) { lost++; return; }
+          seen[r] = 1; bar.notes[i].push(nn.inst);
+        });
+      });
+      var st = bi === 0 ? ex.stickings : ex.stickings2;
+      if (Array.isArray(st)) for (var j = 0; j < n; j++) bar.stick[j] = (st[j] === 'R' || st[j] === 'L') ? st[j] : '';
+      bars.push(bar);
+    }
+    var song = _sbData.songs.find(function(sg) { return sg.exId === ex.id; });
+    if (!song) { song = _sbNewSong(); song.exId = ex.id; _sbData.songs.push(song); }
+    song.title = 'EX ' + ex.id + ' · ' + ex.name;
+    song.bars = bars;
+    song.bpm = _sbBpmClamp(tBpm);
+    song.exBase = _devExSig(ex);
+    if (playing) stopExercise();
+    _sbOpen();
+    _sbSwitch(song.id);
+    _sbSaveNow();
+    if (lost) _devToast(lost + ' Noten passen nicht ins Raster des Editors und fehlen dort');
+  }
+  function _devExovCopy() {
+    var o = _devExovStore(), ids = Object.keys(o);
+    if (!ids.length) { _devRangeMsg('Noch keine Übung geändert'); return; }
+    var lines = ids.map(function(k) {
+      var ex = EXERCISES.find(function(e) { return String(e.id) === k; }), ov = o[k], c = {};
+      ['noteValue', 'beats', 'beats2', 'stickings', 'stickings2'].forEach(function(f) { if (ov[f] != null) c[f] = ov[f]; });
+      return '// Übung ' + k + ' (' + (ex ? ex.name + ', ' + (ex.catLabel || ex.cat) : '?') + ')\n' + JSON.stringify(c);
+    });
+    var txt = 'Geänderte Übungen aus dem Grid-Editor (bitte so übernehmen):\n' + lines.join('\n');
+    var ok = function() { _devRangeMsg(ids.length + ' kopiert – an Claude schicken'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, function() { prompt('Kopieren:', txt); });
+    else prompt('Kopieren:', txt);
+  }
 
   // ============================================================
   // SONG BUILDER (20.10.2026)
@@ -24136,6 +24614,9 @@ body.tr-on #syncBar { display: none !important; }
     });
     _sbFixHalfBars(out);
     if (!out.bars.length) out.bars.push(_sbEmptyBar(16));
+    // Aus dem DEV geöffnete Übung (30.11.2026): Übungs-ID und Stand beim Öffnen
+    if (+s.exId > 0 && +s.exId < 1e6) out.exId = Math.floor(+s.exId);
+    if (out.exId && typeof s.exBase === 'string') out.exBase = s.exBase.slice(0, 20000);
     // Mittippen: Startpunkt von Takt 1 in der Aufnahme (Sekunden)
     if (s.sync && isFinite(+s.sync.offset)) out.sync = { offset: Math.round(+s.sync.offset * 1000) / 1000 };
     // Kameras und Mix fürs Cover-Video: nur Dateiname und Versatz (die Dateien bleiben beim Nutzer)
@@ -25308,7 +25789,29 @@ body.tr-on #syncBar { display: none !important; }
     _sbToggleUi();
     _sbRenderMeta();
   }
-  function _sbRenderAll() { _sbRenderTop(); _sbRenderScore(); _sbRenderEditor(); }
+  function _sbRenderAll() {
+    _sbRenderTop(); _sbRenderScore(); _sbRenderEditor();
+    var eb = document.getElementById('sbExSave');
+    if (eb) eb.hidden = !(_sbSong && _sbSong.exId);
+  }
+  // Grid-Editor → Übung (30.11.2026): Takt 1 = beats, Takt 2 = beats2. Gilt sofort im Player, gespeichert nur in
+  // diesem Browser (DEV_EXOV_KEY), bis Claude es über „Geänderte Übungen kopieren“ in den Code übernimmt.
+  function _sbExSave() {
+    var id = _sbSong && _sbSong.exId, ex = id && EXERCISES.find(function(e) { return e.id === id; });
+    if (!ex) { _devToast('Übung nicht gefunden'); return; }
+    var b1 = _sbSong.bars[0], b2 = _sbSong.bars[1];
+    var ov = { base: _sbSong.exBase || _devExSig(ex), noteValue: SB_NOTE_VALUE[_sbGridOf(b1)], beats: _sbBeats(b1) };
+    if (b1.stick.some(Boolean)) ov.stickings = b1.stick.slice();
+    if (b2) { ov.beats2 = _sbBeats(b2); if (b2.stick.some(Boolean)) ov.stickings2 = b2.stick.slice(); }
+    var o = _devExovStore();
+    o[id] = ov;
+    try { localStorage.setItem(DEV_EXOV_KEY, JSON.stringify(o)); } catch (e) { _devToast('Konnte nicht speichern'); return; }
+    _devExovApply(ex, ov);
+    if (GROOVE && GROOVE.id === id && GROOVE !== ex) _devExovApply(GROOVE, ov);
+    _masteredInvalidate();
+    try { if (GROOVE && GROOVE.id === id) { renderNot(-1, false); updateBpm(); } } catch (e) {}
+    _devToast('„' + ex.name + '“ übernommen' + (_sbSong.bars.length > 2 ? ' (nur Takt 1–2)' : '') + '. Gilt auf diesem Gerät; für alle: im DEV „Geänderte Übungen kopieren“ und an Claude schicken.');
+  }
   function _sbTogglePref(p) {
     _sbPrefs[p] = !_sbPrefs[p];
     _sbSavePrefs();
@@ -28224,6 +28727,7 @@ body.tr-on #syncBar { display: none !important; }
         '</span>' +
         '<span class="sb-spacer"></span>' +
         '<span class="sb-group">' +
+          '<button type="button" class="sb-btn gold" id="sbExSave" hidden title="Takt 1–2 als diese Übung in den Player übernehmen (nur auf diesem Gerät)">✓ Übung übernehmen</button>' +
           '<button type="button" class="sb-btn gold" id="sbPlay" title="Play from the selected bar (Space)">▶ Play</button>' +
           '<input class="sb-num-in" id="sbBpm" type="number" min="30" max="300" step="1" aria-label="Tempo in BPM">' +
           '<span class="sb-lbl">BPM</span>' +
@@ -28291,6 +28795,7 @@ body.tr-on #syncBar { display: none !important; }
       this.value = '';
     });
     $('sbPlay').addEventListener('click', _sbPlay);
+    $('sbExSave').addEventListener('click', _sbExSave);
     var bpmIn = $('sbBpm');
     bpmIn.addEventListener('input', function() {
       var v = Math.round(+this.value);
