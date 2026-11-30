@@ -18692,6 +18692,7 @@ body.tr-on #syncBar { display: none !important; }
         _pp.at = +p.place.at || 0;
         if (+p.place.tot > 0 && isFinite(+p.place.tot)) _pp.tot = +p.place.tot;
         if (p.place.tv >= 2 && p.place.tv <= 4) _pp.tv = +p.place.tv;
+        if (+p.place.t0 >= 0 && isFinite(+p.place.t0)) _pp.t0 = Math.floor(+p.place.t0);
         p.place = _pp;
       } else delete p.place;
     }
@@ -18869,7 +18870,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261130-174654';
+  var DL_BUILD = '20261130-175342';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -22939,6 +22940,7 @@ body.tr-on #syncBar { display: none !important; }
     // Sonderregel „nur eine Stufe“ wieder entfernt).
     // Bekannte Übungen laufen ab dem eingestuften Tempo in den normalen Stufen bis zum Zieltempo (Erwin, 13.11.2026;
     // vorher zweimal Starttempo, dann Endtempo). Alte `pd`-Marken in gespeicherten Ständen zählen nicht mehr.
+    if (fb === 'hard' && _placeWeek1()) return Math.max(_exMinIdx(ex), cur - 2);
     if (fb === 'hard') return ((entry.fbHard || 0) >= 1) ? Math.max(_exMinIdx(ex), cur - 1) : cur;
     if (fb !== 'easy') return cur + 1;
     // Wie oft direkt davor bei DIESER Übung schon „Too easy" kam:
@@ -28678,13 +28680,28 @@ body.tr-on #syncBar { display: none !important; }
     var s = Math.min(_placeNearest(ex, _placeTarget(ex, L)), _exSteps(ex) - 1);
     return M.l[ex.id] <= L ? { s: s, done: true } : { s: s };
   }
+  var PLACE_SOFT_N = 5, PLACE_SOFT_STEPS = 2;
+  function _placeSoft() {
+    var P = _cState && _cState.place;
+    return !!(P && ((_cState.total || 0) - (+P.t0 || 0)) < PLACE_SOFT_N);
+  }
+  // Erste Woche nach der Einstufung: „Too hard“ nimmt gleich 2 Stufen zurück (Erwin, 30.11.2026)
+  function _placeWeek1() {
+    var P = _cState && _cState.place;
+    return !!(P && +P.at > 0 && Date.now() - P.at < 7 * 864e5);
+  }
   function _placeEntry(id, cat) {
     var e = { id: id, bpmStep: 0 };
     if (!_cState || !_cState.place) return e;
     var ex = _ltEx(id);
     if (!ex) return e;
     var inf = _placeInfo(ex, cat, _cState.place);
-    if (inf.s > 0) { e.bpmStep = inf.s; e.reps = 0; e.pl = 1; }
+    if (inf.s > 0) {
+      // Sanfter Start (Erwin, 30.11.2026, nach einem Schüler, dem der eingestufte Groove zu schwer war): in den ersten
+      // PLACE_SOFT_N Lektionen nach der Einstufung PLACE_SOFT_STEPS Stufen unter dem errechneten Tempo
+      e.bpmStep = _placeSoft() ? Math.max(_exMinIdx(ex), inf.s - PLACE_SOFT_STEPS) : inf.s;
+      e.reps = 0; e.pl = 1;
+    }
     return e;
   }
   function _ltCode(st, level) {
@@ -28727,6 +28744,7 @@ body.tr-on #syncBar { display: none !important; }
   // keep: laufende Übungen nur anheben, fertige bleiben fertig, das Bisherige zählt mit.
   function _placeInto(P, keep) {
     _cState.place = P;
+    if (P.t0 == null) P.t0 = _cState.total || 0;   // ab hier zählen die Lektionen für den sanften Start
     Object.keys(_catPool).forEach(function(cat) {
       var cs = _cState.cats[cat];
       if (cs) ['active', 'park'].forEach(function(k) {
@@ -29504,7 +29522,14 @@ body.tr-on #syncBar { display: none !important; }
     st.step = Math.round(st.step * 1.4);
     _ltRound();
   }
+  // Weniger Erfahrung = vorsichtiger einstufen (Erwin, 30.11.2026: auch Erfahrene brauchen oft die Basics noch einmal):
+  // unter einem Jahr × 0,8, 1–3 Jahre × 0,9
+  var LT_YEARS_FAC = { '1': 0.8, '3': 0.9 };
   function _ltLevel(st) {
+    var L = _ltLevelRaw(st), f = LT_YEARS_FAC[st.a && st.a.years];
+    return f ? Math.max(1, Math.round(L * f)) : L;
+  }
+  function _ltLevelRaw(st) {
     if (st.a.years === '0') return 1;
     if (st.zone && st.zone.length) {
       var zs = 0;
