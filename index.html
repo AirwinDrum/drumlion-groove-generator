@@ -2096,6 +2096,10 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
   background: var(--dl-raise); color: inherit; font: inherit; cursor: pointer; transition: border-color 0.15s, box-shadow 0.2s, opacity 0.2s; }
 .lt-qopt:hover, .lt-qopt:focus-visible { border-color: #C9A84C; outline: none; }
 .lt-qopt b { position: absolute; top: 6px; left: 12px; font-size: 13px; letter-spacing: 0.12em; color: var(--dl-gold-ink); }
+/* A und B viel größer (Erwin, 30.11.2026): links in eigener Spalte, senkrecht mittig, Noten bleiben frei */
+.lt-qopt { padding-left: 64px; }
+.lt-qopt b { top: 50%; left: 0; width: 60px; text-align: center; transform: translateY(-50%); font-size: 40px; font-weight: 800; line-height: 1; letter-spacing: 0; }
+@media (max-width: 480px) { .lt-qopt { padding-left: 46px; } .lt-qopt b { width: 44px; font-size: 30px; } }
 .lt-qopt svg { display: block; width: 100%; height: auto; pointer-events: none; }
 .lt-qopt.ok { border-color: #3fb27f; box-shadow: 0 0 0 4px rgba(63,178,127,0.18), 0 0 28px rgba(63,178,127,0.35); animation: ltPop 0.45s cubic-bezier(.2,1.6,.4,1); }
 .lt-qopt.bad { border-color: #d0605e; opacity: 0.6; animation: ltShake 0.35s; }
@@ -18886,7 +18890,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261130-130501';
+  var DL_BUILD = '20261130-160501';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
