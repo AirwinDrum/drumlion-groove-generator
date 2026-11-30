@@ -2129,6 +2129,31 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
 .lt-facts { display: flex; flex-wrap: wrap; gap: 8px; }
 .lt-fact { padding: 6px 12px; border-radius: 999px; background: var(--dl-raise); border: 1px solid var(--dl-line); font-size: 13px; }
 .lt-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+/* Probe-Modus (Erwin, 30.11.2026): nach dem Test gleich losüben, Leiste oben, Hinweis unten, Bezahl-Seite */
+body.tr-on #syncBar { display: none !important; }
+.tr-tip { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 8001; width: min(520px, calc(100% - 32px)); box-sizing: border-box;
+  background: #151513; color: #E8E4DB; border: 1px solid #C9A84C; border-radius: 14px; padding: 16px 18px; display: grid; gap: 10px;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.5); animation: ltIn 0.35s ease; }
+.tr-tip b { font-size: 16px; }
+.tr-tip p { margin: 0; font-size: 14px; line-height: 1.5; opacity: 0.85; }
+.tr-tip .lt-go { padding: 10px 18px; font-size: 15px; }
+.tr-tip .lt-link { color: #E8E4DB; opacity: 0.75; }
+.tr-lv { display: grid; gap: 6px; }
+.tr-lv-bar { height: 10px; border-radius: 5px; background: var(--dl-raise); border: 1px solid var(--dl-line); overflow: hidden; }
+.tr-lv-bar i { display: block; height: 100%; background: #C9A84C; width: 0; transition: width 1.2s cubic-bezier(.2,.8,.2,1); }
+.tr-lv small { font-size: 13px; opacity: 0.7; }
+.tr-free { font-size: 14px; font-weight: 700; opacity: 0.8; }
+.tr-price { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+.tr-plan { border: 1px solid var(--dl-line); border-radius: 14px; padding: 16px; display: grid; gap: 6px; background: var(--dl-raise); color: inherit;
+  text-decoration: none; cursor: pointer; transition: border-color 0.15s; }
+.tr-plan:hover, .tr-plan:focus-visible { border-color: #C9A84C; outline: none; }
+.tr-plan.best { border-color: #C9A84C; background: rgba(201,168,76,0.08); }
+.tr-plan small { font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.75; font-weight: 700; }
+.tr-plan b { font-size: 28px; line-height: 1.1; }
+.tr-plan span { font-size: 14px; opacity: 0.85; line-height: 1.45; }
+.tr-plan em { font-style: normal; font-weight: 800; color: var(--dl-gold-ink); }
+.tr-plan .lt-go, .tr-plan .lt-ghost { justify-self: start; margin-top: 4px; padding: 11px 20px; font-size: 15px; }
+@media (max-width: 520px) { .tr-price { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .lt-ans { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .lt-card, .lt-fb, .lt-rest, .lt-land { animation: none; } .lt-prog i { transition: none; } }
 /* Notenstücke (02.11.2026): Laufband oder zwei Zeilen, siehe _mbRender */
@@ -3572,6 +3597,28 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
     } catch(e) { return 'anon'; }
   })();
   function _nsKey(base) { return base + '@' + _ID_NS; }
+
+  // Probe übernehmen (30.11.2026): Wer nach dem öffentlichen Test gratis geübt hat (Probe-Modus, Stand unter
+  // '@anon', Merker drumlion_trial_v1) und danach als Mitglied die Academy öffnet, bekommt Kurs und Zähler
+  // der Probe einmalig unter seine Kundennummer. Nur in der echten Einbettung mit ?uid=, nur wenn es unter
+  // dieser Kundennummer auf dem Gerät noch nichts gibt, nur für eine Probe der letzten 30 Tage. Hat der Server
+  // schon mehr Fortschritt, gewinnt beim Abgleich ohnehin der Server.
+  (function _trAdopt() {
+    try {
+      if (_ID_NS === 'anon') return;
+      if ((new URLSearchParams(window.location.search).get('uid') || '').trim() !== _ID_NS) return;
+      var t = JSON.parse(localStorage.getItem('drumlion_trial_v1') || 'null');
+      if (!t || !(+t.at > 0) || t.adopted || Date.now() - t.at > 30 * 864e5) return;
+      if (localStorage.getItem('drumlion_v4_course@' + _ID_NS) !== null) return;
+      ['drumlion_v4_course', 'drumlion_v1_totalLessons', 'drumlion_v1_totalMinutes',
+       'drumlion_v1_dailyDate', 'drumlion_v1_dailyMins', 'drumlion_v1_stats'].forEach(function(k) {
+        var v = localStorage.getItem(k + '@anon');
+        if (v !== null) localStorage.setItem(k + '@' + _ID_NS, v);
+      });
+      t.adopted = 1;
+      localStorage.setItem('drumlion_trial_v1', JSON.stringify(t));
+    } catch (e) {}
+  })();
 
   // Einmalig: Stände unter den alten, festen Namen dem Konto zuordnen, dem sie
   // nachweislich gehörten (Merker sync_owner). Ohne Merker ist nicht zu sagen,
@@ -18024,10 +18071,47 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
     (completed || []).forEach(function(id) { k[id] = 1; });
     return k;
   }
+  // Eingestuft (Erwin, 30.11.2026: „die ersten übungen sind trotzdem zu einfach … die viel zu einfachen übungen gut
+  // verteilt druntermischen, oder sogar welche streichen“): Reihenfolge nach dem eigenen Level statt nach dem Pool.
+  //   · erstes Vorkommen im Kurs ab PLACE_FRONT × Level = auf Höhe → zuerst, der Reihe nach
+  //   · darunter = Wiederholung → nur jede PLACE_MIX. neue Übung
+  //   · letztes Vorkommen unter PLACE_FAR × Level = weit darunter → erst ab dem Mittelfeld des eigenen Kurses
+  //     (PLACE_FAR_AT × `place.tot` gespielt), dann im Wechsel mit den Wiederholungen eingestreut
+  //     (Erwin: „vielleicht nicht ganz ans ende, sonder irgendwo im mittelfeld?“). Zählt im Kursumfang mit.
+  // Nur für den Stand in `_cState` (nicht für frische Kategorien aus `_initCat`), nur ab LT_PLACE_MIN.
+  var PLACE_FRONT = 0.8, PLACE_FAR = 0.5, PLACE_MIX = 3, PLACE_FAR_AT = 0.4;
+  function _placeIntro(cat, cs, completed) {
+    var P = _cState && _cState.place;
+    if (!P || !(P.L >= LT_PLACE_MIN) || !_cState.cats || _cState.cats[cat] !== cs) return undefined;
+    var La = (P.a && P.a[cat] != null) ? P.a[cat] : P.L;
+    if (!(La >= LT_PLACE_MIN)) return undefined;
+    var known = {};
+    ['active', 'park', 'adv'].forEach(function(l) { (cs[l] || []).forEach(function(e) { known[e.id] = 1; }); });
+    (completed || []).forEach(function(id) { known[id] = 1; });
+    var M = _placeMap(), pool = _catPool[cat] || [], front = null, unk = null, rev = null, far = null;
+    for (var i = 0; i < pool.length; i++) {
+      var ex = pool[i];
+      if (known[ex.id] || !_subUnlocked(ex)) continue;
+      var f = M.f[ex.id], l = M.l[ex.id];
+      if (f == null) { if (!unk) unk = ex; }
+      else if (f >= La * PLACE_FRONT) { if (!front) front = ex; }
+      else if (l < La * PLACE_FAR) { if (!far) far = ex; }
+      else if (!rev) rev = ex;
+      if (front && rev) break;
+    }
+    cs.plN = (cs.plN || 0) + 1;
+    var mid = (_cState.total || 0) >= (P.tot || 0) * PLACE_FAR_AT;
+    var easy = (mid && far && (!rev || (cs.plN / PLACE_MIX) % 2 === 0)) ? far : rev;
+    var pick = (cs.plN % PLACE_MIX === 0 && easy) ? easy : (front || unk || rev || far);
+    if (pick && cs.skip) { var si = cs.skip.indexOf(pick.id); if (si >= 0) cs.skip.splice(si, 1); }
+    return pick || null;
+  }
   function _introNext(cat, cs, completed) {
     var pool = _catPool[cat] || [];
     if (!cs.skip) cs.skip = [];
     if (!completed) completed = (_cState && _cState.completed) || [];
+    var _pi = _placeIntro(cat, cs, completed);
+    if (_pi !== undefined) return _pi;
     var known = _knownIds(cs, completed);
     for (var i = 0; i < cs.skip.length; i++) {
       var sid = cs.skip[i];
@@ -18802,7 +18886,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261129-154514';
+  var DL_BUILD = '20261130-125735';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -22374,6 +22458,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
   // ============================================================
   function startExercise() {
     if (_gateBlocked) return;   // Türsteher: direkt geöffnet, kein Kurs
+    if (_trBlocked()) { _trPaywall(); return; }   // Probe vorbei: erst die Bezahl-Seite
     _showFeedback(false);
     initA();
     _sayUnlock();
@@ -23713,6 +23798,9 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
     var lvlBefore = _getLevelInfo();
     _advanceState();
     _masteredInvalidate();
+    if (_trPayDue) { _trPayDue = false; _saveState(); setTimeout(_trPaywall, 350); }
+    else if (_trMailDue) { _trMailDue = false; setTimeout(_trMailTip, 700); }
+    else if (_trLastDue) { _trLastDue = false; setTimeout(_trLastTip, 700); }
     var lvlAfter = _getLevelInfo();
     var milestone = (lvlAfter.level > lvlBefore.level) ? 'level'
                   : null;   // „Chapter complete“ entfiel mit der Kapitel-Anzeige (12.11.2026)
@@ -23754,6 +23842,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
     var _dailyMilestone = _addDailyTime(_lessonDurationMinutes());
     if (_dailyMilestone) setTimeout(function(){ _showDailyCelebration(_dailyMilestone); }, 1400);
     if (!_rampMode) { _achAfterLesson(_shownLesson); _cqCount(_shownLesson); }
+    if (!_rampMode && _tr && _trPublic()) _trLesson();
     document.getElementById('dgTotal').style.display='inline';
     document.getElementById('dgCtrl').innerHTML =
       '<button class="btn-stp" id="dgAgain"><span class="btn-play-icon" style="border-color:transparent transparent transparent #ffffff;"></span>' + _t('Again') + '</button>'+
@@ -28655,6 +28744,17 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
   // keep: laufende Übungen nur anheben, fertige bleiben fertig, das Bisherige zählt mit.
   function _placeInto(P, keep) {
     _cState.place = P;
+    // Frischer Kurs (noch keine Lektion): Arbeitssätze gleich nach dem Level neu aufstellen, statt bei Übung 1
+    // anzufangen (30.11.2026, siehe _placeIntro). Rudiments füllen sich wie bisher von selbst.
+    if (!keep && !((_cState.total || 0) > 0) && P.L >= LT_PLACE_MIN) {
+      Object.keys(_catPool).forEach(function(cat) {
+        var cs = _cState.cats[cat];
+        if (!cs || cat === 'rudiments') return;
+        cs.active = []; cs.park = []; cs.plN = 0;
+        var nx = _introNext(cat, cs, _cState.completed || []);
+        if (nx) cs.active.push({ id: nx.id, bpmStep: 0 });
+      });
+    }
     Object.keys(_catPool).forEach(function(cat) {
       var cs = _cState.cats[cat];
       if (cs) ['active', 'park'].forEach(function(k) {
@@ -28776,6 +28876,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
     var P = _placeParse(code);
     if (!P) return false;
     try { localStorage.setItem(LT_KEY, JSON.stringify({ v: 2, level: P.L, code: P.code, at: Date.now(), a: {} })); } catch (e) {}
+    if (TR_ON && _trPublic()) return _trFromLink(P);
     if (!_lt) _ltBuild();
     _lt.st = { run: null };
     _lt.el.classList.add('open');
@@ -28875,7 +28976,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
   // Herkunft (Erwin, 25.11.2026): Die Testseite reicht ?src= durch (ig, yt, tt, fb, mail). Nur bekannte Kürzel,
   // landet im Feld variant von lt_events. Weiterhin ohne Name, Mail oder Kundennummer.
   var _ltSrc = (function() {
-    try { var v = (new URLSearchParams(window.location.search).get('src') || '').toLowerCase(); return /^(ig|yt|tt|fb|mail|share)$/.test(v) ? v : null; }
+    try { var v = (new URLSearchParams(window.location.search).get('src') || '').toLowerCase(); return /^(ig|yt|tt|fb|mail|share|web)$/.test(v) ? v : null; }
     catch (e) { return null; }
   })();
   function _ltLog(step, level) {
@@ -29632,6 +29733,7 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
         _ltAdd(row0, 'b', p.v >= 1.5 ? 'on' : p.v >= 0.75 ? '' : 'gap', p.s);
       });
     }
+    if (!_lt.academy && TR_ON && _trPublic()) { _trResultButtons(c, st, level, L); return; }
     var row = _ltAdd(c, 'div', 'lt-row');
     if (_lt.academy) { _placeResultButtons(row, st.code, L); return; }
     if (LT_PLAN_URL) {
@@ -29747,9 +29849,272 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
     g.fillText('Free test: drumlion.com/howgoodami', W / 2, 1650, W - 120);
     return cv;
   }
+  // ============================================================
+  // PROBE-MODUS (Erwin, 30.11.2026: „die leute müssen nach dem level test direkt anfangen können und dann
+  // vielleicht nach 5 übungen oder so erst zur bezahlung aufgefordert werden“).
+  // Nur auf der öffentlichen Testseite (?test=1): Ergebnis → „Start my first lesson“ → TR_FREE Lektionen auf
+  // dem eigenen Level, ohne Konto und ohne Karte. Nach Lektion TR_MAIL_AT freiwillig die E-Mail (Startplan-
+  // Seite im neuen Tab), nach der letzten Gratis-Lektion die Bezahl-Seite.
+  // Alles liegt nur in diesem Browser. Testseite und Lektionsseite sind beide auf drumlion.com eingebettet und
+  // teilen sich deshalb den Speicher: Nach dem Kauf übernimmt der Mitglieder-Player Kurs und Zähler von hier
+  // (leerer Server-Stand → der lokale gilt, siehe „New profile created“).
+  // Keine echte Sperre: Speicher leeren = neue Probe. Mehr als TR_FREE Lektionen am Stück gibt es so aber nicht.
+  // Zählung anonym über lt_event (eigene Durchgangsnummer, keine Kundendaten, Dev-Geräte zählen nicht).
+  // ============================================================
+  var TR_ON = true;   // Schalter: false = Ergebnis wie vorher (Startplan per Mail + Academy)
+  var TR_FREE = 5, TR_MAIL_AT = 3, TR_BONUS = 5, TR_KEY = 'drumlion_trial_v1';
+  // Gratis-Lektionen insgesamt: 5 + einmalig 5 über „Not yet?“ auf der Bezahl-Seite (Erwin, 30.11.2026)
+  function _trLimit() { return TR_FREE + ((_tr && _tr.bonus) || 0); }
+  var TR_MONTHLY = 'https://www.drumlion.com/academy-monthly', TR_YEARLY = 'https://www.drumlion.com/academy-yearly';
+  var _tr = null, _trPayDue = false, _trMailDue = false, _trLastDue = false;
+  function _trPublic() {
+    try { return !_gateBlocked && new URLSearchParams(window.location.search).get('test') === '1'; } catch (e) { return false; }
+  }
+  function _trLoad() {
+    try {
+      var r = JSON.parse(localStorage.getItem(TR_KEY) || 'null');
+      if (r && typeof r === 'object' && +r.at > 0) return {
+        at: +r.at,
+        n: Math.max(0, Math.min(99, parseInt(r.n, 10) || 0)),
+        run: /^[0-9a-f-]{36}$/i.test(String(r.run || '')) ? String(r.run) : _ltRunId(),
+        level: Math.max(1, Math.min(100, parseInt(r.level, 10) || 1)),
+        mail: !!r.mail,
+        adopted: r.adopted ? 1 : 0,
+        bonus: Math.max(0, Math.min(TR_BONUS, parseInt(r.bonus, 10) || 0))
+      };
+    } catch (e) {}
+    return null;
+  }
+  function _trSave() { try { localStorage.setItem(TR_KEY, JSON.stringify(_tr)); } catch (e) {} }
+  function _trLog(step) {
+    try {
+      if (_devMode || !_tr) return;
+      fetch(_SB_URL + '/rest/v1/rpc/lt_event', {
+        method: 'POST', keepalive: true,
+        headers: _sbHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ p_run: _tr.run, p_step: step, p_variant: _ltSrc, p_level: _tr.level })
+      }).catch(function() {});
+    } catch (e) {}
+  }
+  function _trBlocked() { return !!(TR_ON && _tr && _tr.n >= _trLimit() && _trPublic()); }
+  function _trPlanUrl() {
+    if (!LT_PLAN_URL || !_tr) return '';
+    var r = _placeLocal();
+    return LT_PLAN_URL + (LT_PLAN_URL.indexOf('?') === -1 ? '?' : '&') + 'level=' + _tr.level + (r && r.code ? '&code=' + encodeURIComponent(r.code) : '');
+  }
+  // Ergebnis-Karte: Level-Balken schon gefüllt (man fängt nicht bei null an), ein großer Knopf zum Losspielen
+  function _trResultButtons(c, st, level, L) {
+    var lv = _ltAdd(c, 'div', 'tr-lv');
+    var bar = _ltAdd(_ltAdd(lv, 'div', 'tr-lv-bar'), 'i');
+    _ltAdd(lv, 'small', null, L >= LT_PLACE_MIN
+      ? "You don't start at zero. Your course starts at level " + level + ' and skips what you already know.'
+      : 'Your course starts at the very beginning and builds every skill step by step.');
+    setTimeout(function() { bar.style.width = Math.max(3, Math.min(100, level)) + '%'; }, 60);
+    var row = _ltAdd(c, 'div', 'lt-row');
+    var go = _ltAdd(row, 'button', 'lt-go', 'Start my first lesson now');
+    go.type = 'button';
+    go.addEventListener('click', function() { _ltLog('click_trial', level); _trStart(st, level, L); });
+    _ltAdd(c, 'div', 'tr-free', TR_FREE + ' lessons free · no account · no card');
+    var row2 = _ltAdd(c, 'div', 'lt-row');
+    var sh = _ltAdd(row2, 'button', 'lt-ghost lt-share', 'Share my level ↗');
+    sh.type = 'button';
+    sh.addEventListener('click', function() { _ltLog('click_share', level); _ltShare(level); });
+    var login = _ltAdd(row2, 'a', 'lt-ghost', 'Already a member? Log in');
+    login.href = 'https://www.drumlion.com/login'; login.target = '_top'; login.rel = 'noopener';
+    _ltPrepCard(level, _ltBand(level)[1], _ltFacts(st.a), st.a.years !== '0' ? _ltType(st) : '', _ltProfile(st));
+    var again = _ltAdd(c, 'button', 'lt-link', 'Take the test again');
+    again.type = 'button';
+    again.addEventListener('click', _ltOpen);
+  }
+  // Probe starten: Einstufung in den Kurs dieses Browsers (nur wenn hier noch nichts geübt wurde), Leiste an
+  function _trStart(st, level, L) {
+    _tr = _trLoad() || { at: Date.now(), n: 0, run: (st && st.run) || _ltRunId(), level: level, mail: false };
+    _tr.level = level;
+    _trSave();
+    var fresh = !_cState || (!_cState.place && !_cState.placeNo && !((_cState.total || 0) > 0) && !(_getTotalLessons() > 0));
+    if (fresh) {
+      var P = (L >= LT_PLACE_MIN && st) ? _placeParse(st.code) : null;
+      if (P) { P.at = Date.now(); _placeInto(P, false); }
+      else _cState.placeNo = 1;
+      _saveState();
+    }
+    _trLog('trial_start');
+    _ltClose();
+    _trUi();
+    _loadCurrentLesson(false);
+    _updateLevelUI();
+    if (_tr.n >= _trLimit()) setTimeout(_trPaywall, 200);
+  }
+  // Wiederkommen auf der Testseite: gleich weiter in der Probe statt neuem Test
+  function _trResume() {
+    if (!TR_ON || !_trPublic()) return false;
+    _tr = _trLoad();
+    if (!_tr) return false;
+    _trUi();
+    if (_tr.n >= _trLimit()) _trPaywall();
+    return true;
+  }
+  // Link aus der Mail auf einem (anderen) Gerät: laufende Probe fortsetzen, sonst Karte mit „Start my first lesson“
+  function _trFromLink(P) {
+    if (_trResume()) return true;
+    if (!_lt) _ltBuild();
+    _lt.st = { run: _ltRunId() };
+    _lt.el.classList.add('open');
+    document.documentElement.style.overflow = 'hidden';
+    _lt.bar.style.width = '100%';
+    var c = _ltCard();
+    _ltAdd(c, 'div', 'lt-kick', 'Your personal course');
+    _ltAdd(c, 'h2', 'lt-h', 'Level ' + P.L + '. Your first lesson is ready.');
+    _ltAdd(c, 'p', 'lt-p', "Built from your level test: what you already know goes by quickly, new material starts at your level.");
+    var row = _ltAdd(c, 'div', 'lt-row');
+    var go = _ltAdd(row, 'button', 'lt-go', 'Start my first lesson now');
+    go.type = 'button';
+    go.addEventListener('click', function() { _trStart({ code: P.code, run: _lt.st.run, a: {} }, P.L, P.L); });
+    _ltAdd(c, 'div', 'tr-free', TR_FREE + ' lessons free · no account · no card');
+    var login = _ltAdd(c, 'a', 'lt-link', 'Already a member? Log in');
+    login.href = 'https://www.drumlion.com/login'; login.target = '_top'; login.rel = 'noopener';
+    return true;
+  }
+  // Ohne Leiste oben (Erwin, 30.11.2026: „können wir es nicht einfach ohne machen?“). Die Klasse blendet nur die
+  // Sync-Leiste aus; gezählt wird weiter im Hintergrund, Hinweise kommen nach Lektion 3 und 4.
+  function _trUi() { document.body.classList.add('tr-on'); }
+  // Hinweis-Karte unten (schließbar); acts = [{t, href | fn, main}]
+  function _trTip(title, text, acts) {
+    var old = document.getElementById('trTip');
+    if (old) old.remove();
+    var k = document.createElement('div');
+    k.id = 'trTip'; k.className = 'tr-tip'; k.setAttribute('role', 'status');
+    _ltAdd(k, 'b', null, title);
+    if (text) _ltAdd(k, 'p', null, text);
+    var row = _ltAdd(k, 'div', 'lt-row');
+    (acts || []).forEach(function(a) {
+      var e = _ltAdd(row, a.href ? 'a' : 'button', a.main ? 'lt-go' : 'lt-link', a.t);
+      if (a.href) { e.href = a.href; e.target = '_blank'; e.rel = 'noopener'; }
+      else e.type = 'button';
+      e.addEventListener('click', function() { if (a.fn) a.fn(); k.remove(); });
+    });
+    if (!acts || !acts.length) {
+      var ok = _ltAdd(row, 'button', 'lt-link', 'Got it');
+      ok.type = 'button';
+      ok.addEventListener('click', function() { k.remove(); });
+    }
+    document.body.appendChild(k);
+  }
+  // Nach jeder fertigen Kurs-Lektion in der Probe (aus finishExercise)
+  function _trLesson() {
+    _tr.n++;
+    _trSave();
+    _trLog('trial_l' + Math.min(_tr.n, 9));
+    _trUi();
+    // Hinweise erst nach der Bewertung (in _doneNext), sonst liegen sie über dem Bewertungsfenster
+    if (_tr.n >= _trLimit()) _trPayDue = true;
+    else if (_tr.n === TR_MAIL_AT && !_tr.mail && _trPlanUrl()) _trMailDue = true;
+    else if (_tr.n === _trLimit() - 1) _trLastDue = true;
+  }
+  function _trLastTip() {
+    _trTip('One free lesson left.', 'After the next lesson you can choose how to keep going. Your progress stays saved.', null);
+  }
+  function _trMailTip() {
+    if (_tr && !_tr.mail) {
+      _trTip('Nice, three lessons done!', 'Want your start plan by email? Then you can pick up right here next time. Your lessons stay saved in this browser either way.', [
+        { t: 'Email me my plan', href: _trPlanUrl(), main: true, fn: function() { _tr.mail = true; _trSave(); _trLog('trial_mail'); } },
+        { t: 'Not now', fn: function() { _trLog('trial_mail_no'); } }
+      ]);
+    }
+  }
+  // Angebot bei „Not yet?“ (einmalig): 5 Lektionen mehr gegen die E-Mail. Die Startplan-Seite öffnet im neuen Tab;
+  // prüfen lässt sich der Eintrag von hier aus nicht (andere Seite), es gilt also das Vertrauen. Wer die E-Mail schon
+  // nach Lektion 3 eingetragen hat, bekommt die Lektionen gleich.
+  function _trOffer() {
+    var c = _ltCard();
+    _ltAdd(c, 'div', 'lt-kick', 'Not ready yet?');
+    _ltAdd(c, 'h2', 'lt-h', TR_BONUS + ' more lessons, free.');
+    function unlock(step) {
+      _tr.bonus = TR_BONUS; _tr.mail = true; _trSave(); _trLog(step);
+      _ltClose();
+      _loadCurrentLesson(false);
+      _trTip(TR_BONUS + ' more free lessons unlocked.', 'Your course continues right here.', null);
+    }
+    var direct = _tr.mail || !_trPlanUrl();
+    _ltAdd(c, 'p', 'lt-p', direct ? 'Take a little more time. Play ' + TR_BONUS + ' more lessons and decide after that.'
+      : 'Enter your email on the next page and get your start plan. Then come back here: your next ' + TR_BONUS + ' lessons are unlocked.');
+    var row = _ltAdd(c, 'div', 'lt-row');
+    if (direct) {
+      var go = _ltAdd(row, 'button', 'lt-go', 'Unlock ' + TR_BONUS + ' more lessons');
+      go.type = 'button';
+      go.addEventListener('click', function() { unlock('bonus'); });
+    } else {
+      var a = _ltAdd(row, 'a', 'lt-go', 'Email me my plan');
+      a.href = _trPlanUrl(); a.target = '_blank'; a.rel = 'noopener';
+      a.addEventListener('click', function() {
+        _trLog('bonus_mail');
+        setTimeout(function() {
+          var c2 = _ltCard();
+          _ltAdd(c2, 'div', 'lt-kick', 'Almost there');
+          _ltAdd(c2, 'h2', 'lt-h', 'Your ' + TR_BONUS + ' extra lessons are ready.');
+          _ltAdd(c2, 'p', 'lt-p', 'Check your inbox for your start plan. Your course continues right here.');
+          var b = _ltAdd(_ltAdd(c2, 'div', 'lt-row'), 'button', 'lt-go', 'Continue my lessons');
+          b.type = 'button';
+          b.addEventListener('click', function() { unlock('bonus'); });
+        }, 300);
+      });
+    }
+    var back = _ltAdd(c, 'button', 'lt-link', 'Back to the plans');
+    back.type = 'button';
+    back.addEventListener('click', _trPaywall);
+  }
+  // Bezahl-Seite nach der letzten Gratis-Lektion
+  function _trPaywall() {
+    if (!_tr) return;
+    try { if (playing) stopExercise(); } catch (e) {}
+    var tip = document.getElementById('trTip');
+    if (tip) tip.remove();
+    if (!_lt) _ltBuild();
+    if (!_lt.st) _lt.st = { run: null };
+    _lt.el.classList.add('open');
+    document.documentElement.style.overflow = 'hidden';
+    var pr = _lt.el.querySelector('.lt-prog');
+    if (pr) pr.style.display = 'none';
+    _trLog('paywall');
+    var c = _ltCard();
+    _ltAdd(c, 'div', 'lt-kick', _tr.n + ' free lessons done');
+    _ltAdd(c, 'h2', 'lt-h', 'Keep the momentum going.');
+    var mins = Math.round(_getTotalMinutes());
+    _ltAdd(c, 'p', 'lt-p', 'You played ' + _tr.n + ' lessons' + (mins > 0 ? ' in ' + mins + ' minutes' : '') +
+      '. Your next lesson is already planned, at your level. Every rep you did so far counts.');
+    var lv = _ltAdd(c, 'div', 'tr-lv');
+    var bar = _ltAdd(_ltAdd(lv, 'div', 'tr-lv-bar'), 'i');
+    _ltAdd(lv, 'small', null, 'Your level: ' + _tr.level + ' of 100');
+    setTimeout(function() { bar.style.width = Math.max(3, Math.min(100, _tr.level)) + '%'; }, 60);
+    var grid = _ltAdd(c, 'div', 'tr-price');
+    function plan(cls, label, price, lines, href, step, btn) {
+      var a = _ltAdd(grid, 'a', 'tr-plan' + cls);
+      a.href = href; a.target = '_top'; a.rel = 'noopener';
+      a.addEventListener('click', function() { _trLog(step); });
+      _ltAdd(a, 'small', null, label);
+      _ltAdd(a, 'b', null, price);
+      lines.forEach(function(l) { var s = _ltAdd(a, 'span', null, l[0]); if (l[1]) _ltAdd(s, 'em', null, l[1]); });
+      _ltAdd(a, 'span', cls ? 'lt-go' : 'lt-ghost', btn);
+    }
+    plan(' best', 'Yearly · best deal', '€144 / year', [['€12 a month, ', 'just 39 cents a day.'], ['Founder price: rises to €180 for new members on 1 January.']], TR_YEARLY, 'click_yearly', 'Continue yearly');
+    plan('', 'Monthly', '€16 / month', [['Cancel anytime.']], TR_MONTHLY, 'click_monthly', 'Continue monthly');
+    _ltAdd(c, 'p', 'lt-note', '30-day money-back guarantee on both plans. All prices include VAT. After checkout, open the Academy in this browser and your course continues right where you stopped.');
+    var row = _ltAdd(c, 'div', 'lt-row');
+    if (!_tr.bonus) {
+      var ny = _ltAdd(row, 'button', 'lt-ghost', 'Not yet?');
+      ny.type = 'button';
+      ny.addEventListener('click', function() { _trLog('paywall_notyet'); _trOffer(); });
+    } else if (!_tr.mail && _trPlanUrl()) {
+      var m = _ltAdd(row, 'a', 'lt-ghost', 'Not yet? Email me my plan');
+      m.href = _trPlanUrl(); m.target = '_top'; m.rel = 'noopener';
+      m.addEventListener('click', function() { _trLog('paywall_mail'); });
+    }
+    var login = _ltAdd(row, 'a', 'lt-link', 'Already a member? Log in');
+    login.href = 'https://www.drumlion.com/login'; login.target = '_top'; login.rel = 'noopener';
+  }
   try {
     // Vorerst nur auf Dev-Geräten (Erwin: „Level Test noch nicht bitte“, 02.11.2026)
-    if (new URLSearchParams(window.location.search).get('test') === '1') setTimeout(function() { if (!_placeFromLink(new URLSearchParams(window.location.search).get('p'))) _ltOpen(); }, 0);
+    if (new URLSearchParams(window.location.search).get('test') === '1') setTimeout(function() { if (!_placeFromLink(new URLSearchParams(window.location.search).get('p')) && !_trResume()) _ltOpen(); }, 0);
     else if (_gateBlocked) setTimeout(_gateShow, 0);
   } catch (e) {}
 
@@ -31102,7 +31467,10 @@ body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
     if (skipBtn) skipBtn.addEventListener('click', closeModal);
 
     // Auto-open modal nach 8s — nur wenn kein Sync und nicht aus URL (und nicht hinter dem Türsteher)
-    if (!_syncKey() && !_fromUrl && !_gateBlocked) {
+    // Nicht auf der öffentlichen Testseite: dort läuft die Probe ohne Konto (30.11.2026)
+    var _isTestPage = false;
+    try { _isTestPage = new URLSearchParams(window.location.search).get('test') === '1'; } catch(e) {}
+    if (!_syncKey() && !_fromUrl && !_gateBlocked && !_isTestPage) {
       var _syncPromptShown = false;
       try { _syncPromptShown = !!localStorage.getItem('drumlion_sync_skipped'); } catch(e) {}
       if (!_syncPromptShown) {
