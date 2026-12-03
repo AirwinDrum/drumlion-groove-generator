@@ -1257,6 +1257,10 @@ body.ramp-mode .dg-inner { min-height: 0; padding-top: 0; padding-bottom: 12px; 
 /* ?hdr=1: Die Lektionsseite hat eine eigene Drumlion-Kopfleiste mit Stats und
    Zahnrad (Erwin, 16.09.2026) — im Player bleiben die Knöpfe dann weg. */
 body.dl-hdr #dgStatsBtn, body.dl-hdr #dgSettingsBtn { display: none; }
+/* Pad Mode sitzt dann auch in der Kopfleiste (03.12.2026), sobald sie sich meldet */
+body.dl-hdr-pad #dgPadTgl { display: none; }
+/* Handy ohne Kopfleiste: „Pad Mode“ kostet sonst den Titel in der Mitte — dort nur der Schalter */
+@media (max-width: 520px) { .pad-tgl { padding: 0 5px; } .pad-tgl-l { display: none; } }
 /* Handy: die zwei neuen Knöpfe kosten ~60px, die der Titel in der Mitte
    braucht. Die Blockinfo steht dort deshalb zweizeilig: „1 Block" / „Rep 5". */
 .notation-info-right .ni-sep { white-space: pre; }
@@ -2519,7 +2523,7 @@ body.tr-on #syncBar { display: none !important; }
             </svg>
           </button>
           <!-- Pad-Modus (01.12.2026): nur Rudiments + Note Reading -->
-          <button class="pad-tgl" id="dgPadTgl" type="button" role="switch" aria-checked="false" title="Pad mode: only Rudiments and Note Reading"><span class="pad-tgl-sw" aria-hidden="true"></span><span class="pad-tgl-l">Pad</span></button>
+          <button class="pad-tgl" id="dgPadTgl" type="button" role="switch" aria-checked="false" title="Pad Mode: only Rudiments and Note Reading"><span class="pad-tgl-sw" aria-hidden="true"></span><span class="pad-tgl-l">Pad Mode</span></button>
           <!-- Launchpad (25.11.2026) -->
           <button class="legend-btn" id="dgLaunchBtn" type="button" title="Launchpad" aria-label="Launchpad"><span aria-hidden="true" style="font-size:13px;line-height:1">🚀</span></button>
           <!-- Stats (16.09.2026) -->
@@ -2814,8 +2818,9 @@ body.tr-on #syncBar { display: none !important; }
   // [Englisch (Schlüssel), Deutsch, Español, Português (BR), Français]
   // {name}, {bpm}, {n} … werden von _t() eingesetzt.
   var I18N_ROWS = [
-    ["Pad mode", "Pad-Modus", "Modo pad", "Modo pad", "Mode pad"],
-    ["Pad mode: only Rudiments and Note Reading", "Pad-Modus: nur Rudiments und Note Reading", "Modo pad: solo Rudiments y Note Reading", "Modo pad: só Rudiments e Note Reading", "Mode pad : uniquement Rudiments et Note Reading"],
+    // „Pad Mode“ heißt in allen Sprachen so (Erwin, 03.12.2026)
+    ["Pad Mode", "Pad Mode", "Pad Mode", "Pad Mode", "Pad Mode"],
+    ["Pad Mode: only Rudiments and Note Reading", "Pad Mode: nur Rudiments und Note Reading", "Pad Mode: solo Rudiments y Note Reading", "Pad Mode: só Rudiments e Note Reading", "Pad Mode : uniquement Rudiments et Note Reading"],
     // Multiple Bounce Roll (25.11.2026)
     ["One stroke, many bounces.", "Ein Schlag, viele Abpraller."],
     ["In a multiple bounce roll, every stroke is a buzz: the stick bounces many times on the head and makes a short bzzz. The z on the note stem tells you to buzz.", "Beim Multiple Bounce Roll ist jeder Schlag ein Buzz: Der Stick springt viele Male auf dem Fell und macht ein kurzes „bzzz“. Das z am Notenhals sagt dir: buzzen."],
@@ -24961,7 +24966,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261202-231720';
+  var DL_BUILD = '20261203-125543';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -37610,8 +37615,10 @@ body.tr-on #syncBar { display: none !important; }
     if (!b) return;
     var sync = function() {
       b.setAttribute('aria-checked', _padMode ? 'true' : 'false');
-      b.title = _t('Pad mode: only Rudiments and Note Reading');
-      b.setAttribute('aria-label', _t('Pad mode'));
+      b.title = _t('Pad Mode: only Rudiments and Note Reading');
+      b.setAttribute('aria-label', _t('Pad Mode'));
+      // Kopfleiste der Lektionsseite zeigt den Schalter auch (03.12.2026)
+      if (window.parent !== window) { try { window.parent.postMessage({ drumlion: 'pad', on: !!_padMode }, 'https://www.drumlion.com'); } catch (e) {} }
     };
     b.addEventListener('click', function() {
       _padMode = !_padMode;
@@ -37621,6 +37628,17 @@ body.tr-on #syncBar { display: none !important; }
       _loadCurrentLesson(false);
     });
     sync();
+    // Pad Mode in der Kopfleiste der Lektionsseite (Erwin, 03.12.2026: „mach den Pad Mode Button in den Header“).
+    // Die Kopfleiste meldet sich mit {drumlion:'pad', hello:true}; erst dann verschwindet der Schalter im
+    // Player (ältere Einbettungscodes ohne Schalter behalten ihn so). {toggle:true} schaltet um.
+    // Nur von drumlion.com angenommen, wie die Stats-/Zahnrad-Nachrichten.
+    window.addEventListener('message', function(e) {
+      if (!/^https:\/\/(www\.)?drumlion\.com$/.test(e.origin)) return;
+      var d = e.data;
+      if (!d || d.drumlion !== 'pad') return;
+      if (d.hello === true) { document.body.classList.add('dl-hdr-pad'); sync(); }
+      else if (d.toggle === true) b.click();
+    });
   })();
   // Bis Erwin freigibt (25.11.2026: „ich will es doch erst testen und sehen“): nur im Dev-Modus sichtbar.
   // Direkt testen: Player mit ?dev=1&launch=1 öffnen. Freigabe = LP_PUBLIC auf true.
