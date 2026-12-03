@@ -24966,7 +24966,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261203-142146';
+  var DL_BUILD = '20261203-152843';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -30026,6 +30026,7 @@ body.tr-on #syncBar { display: none !important; }
       var b = add(box, 'button', 'lt-qopt');
       b.type = 'button';
       b.setAttribute('aria-label', 'Line ' + 'ABCD'[i]);
+      if (ex === Q.right) b.setAttribute('data-right', '1');
       add(b, 'b', null, 'ABCD'[i]);
       var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('aria-hidden', 'true');
@@ -30043,8 +30044,9 @@ body.tr-on #syncBar { display: none !important; }
         add(b, 'span', 'lt-qmark', ok ? '✓' : '✗');
         [].forEach.call(box.children, function(o) {
           if (o === b) return;
-          if (ok) o.classList.add('dim');
-          else { o.classList.add('ok'); add(o, 'span', 'lt-qmark', '✓'); }
+          // Falsch getippt: nur die richtige Zeile wird grün, die übrigen falschen gedimmt (Erwin, 03.12.2026)
+          if (!ok && o.getAttribute('data-right') === '1') { o.classList.add('ok'); add(o, 'span', 'lt-qmark', '✓'); }
+          else o.classList.add('dim');
         });
         if (ok) { _ltChime(); _ltBurst(b); }
         msg.textContent = ok ? _t('Right! Your eyes and ears work together.') : _t('Close one. Reading gets easier with practice.');
@@ -35800,6 +35802,7 @@ body.tr-on #syncBar { display: none !important; }
       GROOVE = ex;
       try { renderNot(-1, false, { svg: svg }); } catch (e) {}
       finally { GROOVE = keep; }
+      if (ex === right) b.setAttribute('data-right', '1');
       b.addEventListener('click', function() { if (done) return; done = true; _ltQuizAnswer(ex === right, b, box); });
     });
     _lt.cnt = _ltAdd(play, 'div', 'lt-count');
@@ -35819,8 +35822,9 @@ body.tr-on #syncBar { display: none !important; }
     _ltAdd(btn, 'span', 'lt-qmark', ok ? '✓' : '✗');
     [].forEach.call(box.children, function(b) {
       if (b === btn) return;
-      if (ok) b.classList.add('dim');
-      else { b.classList.add('ok'); _ltAdd(b, 'span', 'lt-qmark', '✓'); }
+      // Falsch getippt: nur die richtige Zeile wird grün, die übrigen falschen gedimmt (Erwin, 03.12.2026)
+      if (!ok && b.getAttribute('data-right') === '1') { b.classList.add('ok'); _ltAdd(b, 'span', 'lt-qmark', '✓'); }
+      else b.classList.add('dim');
     });
     if (ok) { _ltChime(); _ltBurst(btn); }
     (st.skills.notes = st.skills.notes || []).push(ok ? 2 : 0);
