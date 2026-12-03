@@ -24966,7 +24966,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261203-152843';
+  var DL_BUILD = '20261203-181806';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -26484,7 +26484,7 @@ body.tr-on #syncBar { display: none !important; }
   // der Rhythmus, vor allem der Bass soll genau auf den Bassdrumschlägen gespielt werden“)
   // Bass auf jedem Bassdrum-Schlag (klingt bis zum nächsten Kick bzw. Taktende), E-Piano-Akkord auf
   // Snare-Schlägen auf der Zählzeit (nur im Groove-Takt), leiser Flächen-Akkord je Takt, ab und zu ein leises 16tel-Arpeggio.
-  // Akkordfolge (12 Varianten) und Tonart (7) je Übung verschieden. Schweigt in Click-only-Takten, im Level-Test
+  // Akkordfolge (12 Varianten) und Tonart (7) je Übung verschieden. Läuft seit 03.12.2026 auch in Click-only-Takten; schweigt im Level-Test
   // (Rampe) und bei Notenstücken. Regler „Music“ im Metronom-Menü (0 = aus).
   // Vorerst nur im Dev-Modus (MUS_PUBLIC = false), Erwin testet zuerst.
   // ============================================================
@@ -26536,6 +26536,166 @@ body.tr-on #syncBar { display: none !important; }
   var _MUS_STYLE_KEY = 'drumlion_v1_music_style';   // nur DEV: Stil fest wählen (leer = automatisch)
   var _musStyleForce = (function() { try { var s = localStorage.getItem(_MUS_STYLE_KEY) || ''; return MUS_STYLES[s] ? s : ''; } catch (e) {} return ''; })();
   var _musStyle = MUS_STYLES.pop, _musSwing = false, _musMel = null;
+  // ── Suno-Begleitmusik (Erwin, 03.12.2026: „kriegen wir es irgendwie hin musik mit suno zu erzeugen, aber
+  // trotzdem den bass an der richtigen stelle spielen zu lassen?“ → „ok mach so … teste pop. erstmal nur einen song“)
+  // Suno liefert Keys/Synths (Spur ohne Bass, Schlagzeug und Gesang, getrennt mit Demucs), vorgerechnet in Tempostufen
+  // (mus/<song>/h<BPM>.mp3). Den Bass spielt weiter der Player auf jedem Kick, aber mit echten Bass-Tönen aus Sunos
+  // Bassspur (b<MIDI>.mp3). Welcher Ton dran ist, steht je Takt in song.json (aus Sunos Basslinie gemessen).
+  // Langsame Übungen (< 60 BPM) spielen die Musik doppelt so schnell, schnelle (> 145) halb so schnell.
+  // Die Abweichung zur nächsten Tempostufe gleicht playbackRate aus (verschiebt alles gemeinsam um höchstens ~½ Halbton).
+  // Bau-Skript: Drumlion/Suno-Begleitmusik/build_song.py. Vorerst nur Stil Pop, nur 4/4 ohne Shuffle, nur Dev.
+  var SUNO_SONGS = { pop: 'mus/pop100/' };
+  var _sunJs = {}, _sunBuf = {}, _sunReq = {};
+  var _sun = null;            // aktiver Song der laufenden Übung: { dir, js, P, r, mult, harm, bass:{} }
+  var _sunSrc = [];           // geplante Quellen (zum Stoppen)
+  var SUN_HARM_GAIN = 1.5, SUN_BASS_GAIN = 0.22;
+  function _sunLoad(url, cb) {
+    if (_sunBuf[url]) { cb(_sunBuf[url]); return; }
+    if (!aCtx) return;
+    (_sunReq[url] = _sunReq[url] || []).push(cb);
+    if (_sunReq[url].length > 1) return;
+    fetch(url).then(function(r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function(ab) {
+      aCtx.decodeAudioData(ab, function(b) {
+        // Startverzögerung des MP3-Decoders: Die Dateien beginnen genau mit dem ersten Ton (Eins bzw. Anschlag),
+        // also ist alles davor Decoder-Vorlauf und wird übersprungen (höchstens 0,15 s).
+        var d = b.getChannelData(0), i = 0, lim = Math.min(d.length, Math.round(b.sampleRate * 0.15));
+        while (i < lim && Math.abs(d[i]) < 0.005) i++;
+        var e = { b: b, lead: i < lim ? i / b.sampleRate : 0 };
+        _sunBuf[url] = e; var q = _sunReq[url] || []; _sunReq[url] = null;
+        q.forEach(function(f) { try { f(e); } catch (x) {} });
+      }, function() { _sunReq[url] = null; });
+    }).catch(function() { _sunReq[url] = null; });
+  }
+  function _sunPick(T) {
+    if (!(T > 0)) return 1;
+    return T < 60 ? 2 : T > 145 ? 0.5 : 1;
+  }
+  // Startet das Laden für die Übung; bis alles da ist, bleibt die Suno-Musik still (Takte werden übersprungen).
+  // song.json laden (einmal je Song), nur geprüfte Zahlen übernehmen (Daten von außen)
+  function _sunJson(dir, cb) {
+    if (_sunJs[dir]) { cb(_sunJs[dir]); return; }
+    fetch(dir + 'song.json').then(function(r) { if (!r.ok) throw 0; return r.json(); }).then(function(js) {
+      var ok = js && Array.isArray(js.tempi) && js.tempi.length && Array.isArray(js.order) && Array.isArray(js.roots) && Array.isArray(js.bass);
+      if (!ok) return;
+      var c = { tempi: js.tempi.map(function(x) { return +x; }).filter(function(x) { return x > 20 && x < 400; }),
+                order: js.order.map(function(x) { return x | 0; }), loop: Math.max(0, js.loop | 0),
+                roots: js.roots.map(function(x) { return x == null ? null : (x | 0); }),
+                bass: js.bass.map(function(x) { return x | 0; }).filter(function(x) { return x > 12 && x < 80; }),
+                mark: Math.min(1, Math.max(0, +js.mark || 0)), pre: Math.min(16, Math.max(0, +js.pre || 0)) };
+      if (!c.tempi.length || !c.order.length || c.loop >= c.order.length) return;
+      _sunJs[dir] = c; cb(c);
+    }).catch(function() {});
+  }
+  function _sunNear(js, S) {
+    var best = js.tempi[0];
+    js.tempi.forEach(function(p) { if (Math.abs(Math.log(p / S)) < Math.abs(Math.log(best / S))) best = p; });
+    return best;
+  }
+  function _sunKey() {
+    if (!GROOVE || !_musWanted()) return '';
+    var st = _musStyleFor(GROOVE);
+    return (SUNO_SONGS[st.k] && !st.sw && (GROOVE.beatsPerBar || 4) === 4) ? st.k : '';
+  }
+  function _sunStart(key, T) {
+    _sun = null;
+    var dir = SUNO_SONGS[key]; if (!dir || !aCtx) return;
+    var s = { dir: dir, js: null, P: 0, r: 1, mult: _sunPick(T), harm: null, bass: {} };
+    _sun = s;
+    _sunJson(dir, function(js) {
+      if (_sun !== s) return;
+      s.js = js; s.P = _sunNear(js, T * s.mult); s.r = T * s.mult / s.P;
+      _sunLoad(dir + 'h' + s.P + '.mp3', function(b) { if (_sun === s) s.harm = b; });
+      js.bass.forEach(function(m) { _sunLoad(dir + 'b' + m + '.mp3', function(b) { if (_sun === s) s.bass[m] = b; }); });
+    });
+  }
+  // Auftakt (Erwin, 03.12.2026: „suno hat ja oft irgendwelches vorgeplänkel vor der 1. das kann ruhig in den
+  // einzähler fallen. wir müssen immer sehen wo es wirklich beginnt“): Was im Song vor der ersten Eins kommt
+  // (js.pre Zählzeiten), läuft am Ende des Einzählers und endet genau auf der ersten Eins der Übung (t0).
+  // Lädt dabei schon Harmonie und Bass-Töne vor. Ist die Datei zu spät da, fällt der Auftakt aus.
+  var _sunPre = null, _sunPreTok = null;
+  function _sunPreStop() {
+    _sunPreTok = null;
+    if (!_sunPre || !aCtx) { _sunPre = null; return; }
+    var x = _sunPre, t = aCtx.currentTime; _sunPre = null;
+    try { x.g.gain.cancelScheduledValues(t); x.g.gain.setTargetAtTime(0, t, 0.03); x.s.stop(t + 0.2); } catch (e) {}
+  }
+  function _sunPickup(T, t0) {
+    _sunPreStop();
+    var key = _sunKey(); if (!key || !aCtx || !(T > 0)) return;
+    var dir = SUNO_SONGS[key], tok = {}; _sunPreTok = tok;
+    _sunJson(dir, function(js) {
+      if (_sunPreTok !== tok) return;
+      var S = T * _sunPick(T), P = _sunNear(js, S), r = S / P;
+      js.bass.forEach(function(m) { _sunLoad(dir + 'b' + m + '.mp3', function() {}); });
+      _sunLoad(dir + 'h' + P + '.mp3', function(h) {
+        if (_sunPreTok !== tok || !playing || !(js.pre > 0)) return;
+        var XF = 0.006, preReal = js.pre * 60 / S, tS = t0 - preReal, now = aCtx.currentTime + 0.03;
+        var skip = Math.max(0, now - tS); if (skip > preReal - 0.1) return;
+        var src = aCtx.createBufferSource(), g = aCtx.createGain(), v = _musGain() * SUN_HARM_GAIN;
+        src.buffer = h.b; src.playbackRate.value = r;
+        g.gain.setValueAtTime(0, tS + skip); g.gain.linearRampToValueAtTime(v, tS + skip + (skip ? 0.03 : XF));
+        g.gain.setValueAtTime(v, t0 - XF / 2); g.gain.linearRampToValueAtTime(0, t0 + XF / 2);
+        src.connect(g); g.connect(_aOut());
+        src.start(tS + skip, h.lead + js.mark + skip * r, (preReal - skip + XF) * r); src.stop(t0 + XF);
+        _sunPre = { s: src, g: g };
+      });
+    });
+  }
+  function _sunStop() {
+    _sun = null;
+    var t = aCtx ? aCtx.currentTime : 0;
+    _sunSrc.forEach(function(x) { try { x.g.gain.cancelScheduledValues(t); x.g.gain.setTargetAtTime(0, t, 0.03); x.s.stop(t + 0.2); } catch (e) {} });
+    _sunSrc = [];
+  }
+  function _sunTrack(s, g, end) {
+    _sunSrc.push({ s: s, g: g, end: end });
+    if (_sunSrc.length > 40) { var now = aCtx.currentTime; _sunSrc = _sunSrc.filter(function(x) { return x.end > now; }); }
+  }
+  // Song-Takt (0-basiert in der Datei) zur laufenden Takt-Nummer der Wiedergabe
+  function _sunSeq(i) {
+    var js = _sun.js, o = js.order, n = o.length;
+    return i < n ? o[i] : o[js.loop + ((i - n) % (n - js.loop))];
+  }
+  function _sunReady() { return !!(_musBus && _sun && _sun.js && _sun.harm); }
+  // Harmonie für einen Übungstakt: deckt Song-Takte [bar*mult, (bar+1)*mult) ab
+  function _sunHarmBar(bar, t, dur) {
+    if (!_sunReady()) return;
+    var s = _sun, js = s.js, bufBar = 240 / s.P, a = bar * s.mult, b = (bar + 1) * s.mult, XF = 0.006;
+    var now = aCtx.currentTime;
+    for (var p = a; p < b - 1e-9; ) {
+      var sb = Math.floor(p + 1e-9), q = Math.min(b, sb + 1), seq = _sunSeq(sb);
+      var tStart = t + (p - a) / s.mult * dur, tLen = (q - p) / s.mult * dur;
+      var off = js.mark + js.pre * 60 / s.P + seq * bufBar + (p - sb) * bufBar, bLen = tLen * s.r;
+      var st = Math.max(now, tStart - XF / 2), lead = tStart - st;
+      var src = aCtx.createBufferSource(), g = aCtx.createGain();
+      src.buffer = s.harm.b; src.playbackRate.value = s.r;
+      var o0 = s.harm.lead + Math.max(0, off - lead * s.r);
+      g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(SUN_HARM_GAIN, st + XF);
+      g.gain.setValueAtTime(SUN_HARM_GAIN, tStart + tLen - XF / 2); g.gain.linearRampToValueAtTime(0, tStart + tLen + XF / 2);
+      src.connect(g); g.connect(_musBus);
+      src.start(st, o0, bLen + (lead + XF) * s.r); src.stop(tStart + tLen + XF);
+      _sunTrack(src, g, tStart + tLen + XF);
+      p = q;
+    }
+  }
+  // Bass auf einem Kick: frac = Lage des Kicks im Takt (0–1), dur = bis zum nächsten Kick/Taktende
+  function _sunBassHit(bar, frac, t, dur) {
+    if (!_sunReady()) return;
+    var s = _sun, js = s.js, pos = (bar + frac) * s.mult, root = js.roots[_sunSeq(Math.floor(pos + 1e-6))];
+    if (root == null) return;                                   // Break im Song: kein Bass
+    var best = null;
+    js.bass.forEach(function(m) { if (s.bass[m] && (best == null || Math.abs(m - root) < Math.abs(best - root))) best = m; });
+    if (best == null) return;
+    var rate = Math.pow(2, (root - best) / 12) * s.r, bb = s.bass[best];
+    var len = Math.max(0.08, Math.min(dur * 0.95, (bb.b.duration - bb.lead) / rate - 0.05));
+    var src = aCtx.createBufferSource(), g = aCtx.createGain(), end = t + len;
+    src.buffer = bb.b; src.playbackRate.value = rate;
+    g.gain.setValueAtTime(SUN_BASS_GAIN, t);
+    g.gain.setValueAtTime(SUN_BASS_GAIN, Math.max(t + 0.01, end - 0.04)); g.gain.linearRampToValueAtTime(0, end);
+    src.connect(g); g.connect(_musBus);
+    src.start(t, bb.lead); src.stop(end + 0.02);
+    _sunTrack(src, g, end);
+  }
   function _musWanted() {
     return (MUS_PUBLIC || _devMode) && _musVol > 0 && !_rampMode && !!GROOVE &&
            (GROOVE.cat === 'grooves' || GROOVE.cat === 'fillins');
@@ -26548,7 +26708,7 @@ body.tr-on #syncBar { display: none !important; }
     if (_musStyleForce) return { k: _musStyleForce, sw: sw };
     return { k: sw ? MUS_STYLE_SWING[id % MUS_STYLE_SWING.length] : MUS_STYLE_ROT[(id * 5 + 1) % MUS_STYLE_ROT.length], sw: sw };
   }
-  function _musStart() {
+  function _musStart(T) {
     if (!aCtx) return;
     _musStop();
     var _mid = Math.abs(GROOVE.id | 0), st = _musStyleFor(GROOVE);
@@ -26561,8 +26721,11 @@ body.tr-on #syncBar { display: none !important; }
     _musBus = aCtx.createGain();
     _musBus.gain.value = _musGain();
     _musBus.connect(_aOut());
+    // Suno-Song, wenn es für den Stil einen gibt (nur 4/4 ohne Shuffle)
+    if (SUNO_SONGS[st.k] && !_musSwing && (GROOVE.beatsPerBar || 4) === 4) _sunStart(st.k, +T || 0);
   }
   function _musStop() {
+    _sunStop();
     if (!_musBus || !aCtx) { _musBus = null; return; }
     var b = _musBus; _musBus = null;
     try { b.gain.cancelScheduledValues(aCtx.currentTime); b.gain.setTargetAtTime(0, aCtx.currentTime, 0.04); } catch (e) {}
@@ -28770,6 +28933,8 @@ body.tr-on #syncBar { display: none !important; }
 
     // Beat i feuern: Klick präzise geplant per Web Audio, Stimme vorausgeplant
     var ciNextTime = aCtx ? aCtx.currentTime : 0;
+    // Suno-Auftakt fällt in den Einzähler und endet auf der ersten Eins (siehe _sunPickup)
+    _sunPickup(bpm, ciNextTime + seq.length * beatMs / 1000);
 
     function fireBeat(i) {
       var s = seq[i];
@@ -28913,13 +29078,24 @@ body.tr-on #syncBar { display: none !important; }
 
     // Begleitmusik (siehe _musWanted): Bass auf den Kicks, Akkord auf Snare-Zählzeiten, Fläche je Takt
     var musOn = !mb && _musWanted();
-    if (musOn) _musStart(); else _musStop();
+    if (musOn) _musStart(cb.bpm); else _musStop();
     function slotN(i) { return (isFill ? (i < n1 ? GROOVE.beats[i] : GROOVE.beats2[i - n1]) : GROOVE.beats[i]) || []; }
     function hasKick(i) { return slotN(i).some(function(n) { return !n.rest && n.inst === 'kick'; }); }
     function musTick(bt, br, when) {
       if (!musOn || !_musBus) return;
       var inFill = isFill && bt >= n1, b0 = inFill ? n1 : 0, bEnd = (isFill && !inFill) ? n1 : phraseLen;
       var realBar = isFill ? br * 2 + (inFill ? 1 : 0) : br, tk = tickSecAt(when), k, u;
+      if (_sun) {
+        // Suno-Song: Harmonie je Takt, Bass-Ton aus dem Song auf jedem Kick (statt Synthesizer)
+        if (bt === b0) { u = 0; for (k = b0; k < bEnd; k++) u += slotMul(k); _sunHarmBar(realBar, when, u * tk); }
+        if (hasKick(bt)) {
+          var uBar = 0, uPos = 0;
+          for (k = b0; k < bEnd; k++) { if (k < bt) uPos += slotMul(k); uBar += slotMul(k); }
+          u = slotMul(bt); for (k = bt + 1; k < bEnd && !hasKick(k); k++) u += slotMul(k);
+          _sunBassHit(realBar, uPos / uBar, when, u * tk);
+        }
+        return;
+      }
       if (bt === b0) {
         u = 0; for (k = b0; k < bEnd; k++) u += slotMul(k);
         _musPad(realBar, when, u * tk);
@@ -28987,7 +29163,11 @@ body.tr-on #syncBar { display: none !important; }
             GROOVE.beats[bt].forEach(function(n) { if (!n.rest) playSound(n.inst, when); });
             musTick(bt, br, when);
             scheduleMetroClicks(bt, eighthMs/1000, ticksPerBeat, when);
-          } else { scheduleMetroClicks(bt, eighthMs/1000, ticksPerBeat, when, clickOnly); }
+          } else {
+            // Musik läuft auch in Click-only-Takten weiter (Erwin, 03.12.2026: „lass die musik auch in den timingtrainings laufen“)
+            musTick(bt, br, when);
+            scheduleMetroClicks(bt, eighthMs/1000, ticksPerBeat, when, clickOnly);
+          }
         } else {
           // Fill bar
           var fb = bt - n1;
@@ -29002,7 +29182,7 @@ body.tr-on #syncBar { display: none !important; }
             GROOVE.beats2[fb].forEach(function(n) { if (!n.rest) playSound(n.inst, when); });
             musTick(bt, br, when);
             scheduleMetroClicks(_mBt, _mTick, _mQ, when);
-          } else { scheduleMetroClicks(_mBt, _mTick, _mQ, when, clickOnly); }
+          } else { musTick(bt, br, when); scheduleMetroClicks(_mBt, _mTick, _mQ, when, clickOnly); }
         }
       } else {
         if (bt === 0) _info = infoLine(br, bt);
@@ -29012,6 +29192,7 @@ body.tr-on #syncBar { display: none !important; }
           musTick(bt, br, when);
           scheduleMetroClicks(bt, eighthMs/1000, ticksPerBeat, when);
         } else {
+          musTick(bt, br, when);   // Musik auch im Timing-Training (03.12.2026)
           scheduleMetroClicks(bt, eighthMs/1000, ticksPerBeat, when, clickOnly);
         }
       }
@@ -30139,6 +30320,7 @@ body.tr-on #syncBar { display: none !important; }
   function stopExercise() {
     _wakeOff();
     _musStop();
+    _sunPreStop();
     _showFeedback(false);
     if (aCtx) _statsDrain(aCtx.currentTime);
     _statQ.length = 0;
