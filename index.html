@@ -3032,6 +3032,14 @@ body.tr-on #syncBar { display: none !important; }
     ["KICK ON EVERY BEAT", "BASSDRUM AUF JEDEM SCHLAG"],
     ["NEXT: {m}", "GLEICH: {m}"],
     ["part {a} of {b}", "Teil {a} von {b}"],
+    ["Song 2 · Version A", "Song 2 · Version A"],
+    ["Song 2 · Version B", "Song 2 · Version B"],
+    ["KICK 1 · SNARE 3", "BASSDRUM 1 · SNARE 3"],
+    ["KICK 1 + 3 · SNARE 2 + 4", "BASSDRUM 1 + 3 · SNARE 2 + 4"],
+    ["KICK EVERY BEAT · SNARE 2 + 4", "BASSDRUM JEDER SCHLAG · SNARE 2 + 4"],
+    ["Song 2: bass drum and snare!", "Song 2: Bassdrum und Snare!"],
+    ["Snare on 3 first. Then snare on 2 and 4.", "Erst Snare auf der 3. Dann Snare auf 2 und 4."],
+    ["The bass drum keeps going: on 1, then on 1 and 3, then on every beat.", "Die Bassdrum läuft weiter: auf 1, dann auf 1 und 3, dann auf jedem Schlag."],
     ["This is the hi-hat.", "Das ist die Hi-Hat."],
     ["This is the snare drum.", "Das ist die Snare."],
     ["To my course", "Zu meinem Kurs"],
@@ -24981,7 +24989,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261204-145403';
+  var DL_BUILD = '20261204-153615';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -26568,7 +26576,7 @@ body.tr-on #syncBar { display: none !important; }
   // Die Abweichung zur nächsten Tempostufe gleicht playbackRate aus (verschiebt alles gemeinsam um höchstens ~½ Halbton).
   // Bau-Skript: Drumlion/Suno-Begleitmusik/build_song.py. Vorerst nur Stil Pop, nur 4/4 ohne Shuffle, nur Dev.
   // Schlüssel = Stil (Begleitmusik) oder `song` einer Song-Lektion (SONG_EX, 04.12.2026)
-  var SUNO_SONGS = { pop: 'mus/pop100/', song1a: 'mus/song1a/' };
+  var SUNO_SONGS = { pop: 'mus/pop100/', song1a: 'mus/song1a/', song2a: 'mus/song2a/', song2b: 'mus/song2b/' };
   var _sunJs = {}, _sunBuf = {}, _sunReq = {};
   var _sun = null;            // aktiver Song der laufenden Übung: { dir, js, P, r, mult, harm, bass:{} }
   var _sunSrc = [];           // geplante Quellen (zum Stoppen)
@@ -29186,11 +29194,13 @@ body.tr-on #syncBar { display: none !important; }
       var barSec = beatSec * (GROOVE.beatsPerBar || 4);
       for (var i = 0; i < P.length; i++) {
         if (!P[i].say || !_vHas(P[i].say)) continue;
-        if (i === 0 && P[i].at === realBar) _vPlay(P[i].say, when + beatSec, _voiceVol);
-        else if (i > 0 && P[i].at === realBar + 1) {
-          var d = _vBuf[_vKey(P[i].say)].dur;
-          _vPlay(P[i].say, when + Math.min(beatSec, Math.max(0, barSec - d - beatSec * 0.5)), _voiceVol);
-        }
+        if (i === 0 && P[i].at === realBar) { _vPlay(P[i].say, when + beatSec, _voiceVol); continue; }
+        if (i === 0) continue;
+        // Start spätestens auf Schlag 2 des Takts davor; lange Ansagen beginnen früher (auch zwei Takte vorher),
+        // damit sie einen halben Schlag vor dem Wechsel enden
+        var d = _vBuf[_vKey(P[i].say)].dur, lead = Math.max(barSec - beatSec, d + beatSec * 0.5);
+        var nb = Math.ceil(lead / barSec - 1e-6);
+        if (P[i].at === realBar + nb) _vPlay(P[i].say, when + nb * barSec - lead, _voiceVol);
       }
     }
     // totalRealBars = tatsächliche Takte (für Info-Anzeige)
@@ -29661,13 +29671,28 @@ body.tr-on #syncBar { display: none !important; }
                hihatHands: 'one', showLabels: true, minBPM: 70, maxBPM: 70, step: 5, beats: bars[0].beats, bars: bars,
                parts: [{ at: 0, m: 'KICK ON 1', say: 'sg_k1' }, { at: 8, m: 'KICK ON 1 AND 3', say: 'sg_k13' }, { at: 16, m: 'KICK ON EVERY BEAT', say: 'sg_k1234' }] };
     };
-    // Erwin 04.12.: Version A (ein Akkord pro Takt) bleibt, B ist raus
-    return [song1(9001, 'song1a', 'Song 1')];
+    // Song 2 (Erwin 04.12.: „Anschliessend der nächste Song mit Bassdrum und Snare“; Quiz: Teil 1 Bassdrum 1 + Snare 3,
+    // Teil 2 Backbeat, Teil 3 Bassdrum auf allen vier + Snare 2 und 4)
+    var S = function() { return { inst: 'snare', line: 1.5, head: 'oval' }; };
+    var bar2 = function(k, sn) { return { beats: k.map(function(x, i) { var n = []; if (x) n.push(K()); if (sn[i]) n.push(S()); return n; }), noteValue: 'quarter' }; };
+    var song2 = function(id, song, name) {
+      var bars = [], i;
+      for (i = 0; i < 8; i++) bars.push(bar2([1, 0, 0, 0], [0, 0, 1, 0]));
+      for (i = 0; i < 8; i++) bars.push(bar2([1, 0, 1, 0], [0, 1, 0, 1]));
+      for (i = 0; i < 8; i++) bars.push(bar2([1, 1, 1, 1], [0, 1, 0, 1]));
+      [0, 1].forEach(function(j) { bars[j].kickHint = true; });   // Sprechblase nur noch ganz am Anfang
+      return { id: id, cat: 'grooves', song: song, name: name, catLabel: 'Songs', noteValue: 'quarter',
+               hihatHands: 'one', showLabels: true, minBPM: 70, maxBPM: 70, step: 5, beats: bars[0].beats, bars: bars,
+               parts: [{ at: 0, m: 'KICK 1 · SNARE 3', say: 'sg_s1' }, { at: 8, m: 'KICK 1 + 3 · SNARE 2 + 4', say: 'sg_s2' },
+                       { at: 16, m: 'KICK EVERY BEAT · SNARE 2 + 4', say: 'sg_s3' }] };
+    };
+    // Erwin 04.12.: Song 1 Version A (ein Akkord pro Takt) bleibt, B ist raus. Song 2: zwei Suno-Versionen zum Wählen
+    return [song1(9001, 'song1a', 'Song 1'), song2(9002, 'song2a', 'Song 2 · Version A'), song2(9003, 'song2b', 'Song 2 · Version B')];
   })();
   // Song-Pfad (Erwin 04.12.2026): die ersten Kurslektionen, fest der Reihe nach, vor Groove 1 —
   // Erklärung Bassdrum → Song 1 → Erklärung Snare → Song 2 (Bassdrum + Snare) → Hi-Hat … → Achtel → Groove 1.
   // Erklärung = LP_EX_INTROS[id], öffnet sich beim ersten Mal vor dem Song. Vorerst nur auf Dev-Geräten.
-  var SONG_PATH = [9001];
+  var SONG_PATH = [9001, 9002];
   function _songById(id) { for (var i = 0; i < SONG_EX.length; i++) if (SONG_EX[i].id === id) return SONG_EX[i]; return null; }
   function _songPathLesson() {
     if (!_devMode || !SONG_EX || !_cState) return null;
@@ -29701,6 +29726,13 @@ body.tr-on #syncBar { display: none !important; }
     { k: 'how', inst: 'kick', v: 'lp_kick2', h: 'Play it with your right foot.', p: 'Press the pedal down and let it bounce back up. Heel down, use your ankle.' },
     { k: 'note', inst: 'kick', v: 'lp_kick3', h: 'This is its note.', p: 'The bass drum sits in the bottom space of the staff.' },
     { k: 'tips', v: 'sg_go', h: 'Your first song!', items: ['Bass drum on 1 first. Then on 1 and 3. Then on every beat.', 'The little bass drum next to the note shows you where to play.', 'Before every change you hear what comes next.'] }
+  ] };
+  // Song 2: Snare erklären (Texte wie die Launchpad-Mission), dann der Song
+  LP_EX_INTROS[9002] = LP_EX_INTROS[9003] = { id: 'isong2', icon: '💥', t: 'The snare drum', d: '', steps: [
+    { k: 'focus', inst: 'snare', v: 'lp_sn1', h: 'This is the snare drum.', p: 'It sits between your knees and gives that sharp crack. Tap it.' },
+    { k: 'how', inst: 'snare', v: 'lp_sn2', h: 'Play it with your left hand.', p: 'Hit the middle of the drum and let the stick bounce right back up.' },
+    { k: 'note', inst: 'snare', v: 'lp_sn3', h: 'This is its note.', p: 'The snare sits in the middle of the staff.' },
+    { k: 'tips', v: 'sg_go2', h: 'Song 2: bass drum and snare!', items: ['Snare on 3 first. Then snare on 2 and 4.', 'The bass drum keeps going: on 1, then on 1 and 3, then on every beat.', 'Before every change you hear what comes next.'] }
   ] };
   // Erklärungen vor dem ersten Kontakt mit einem Bereich im Kurs (einmal; Fortschritt wie die Missionen in _ach.lp)
   var LP_INTROS = {
