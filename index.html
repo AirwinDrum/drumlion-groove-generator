@@ -3022,6 +3022,16 @@ body.tr-on #syncBar { display: none !important; }
     ["This is its note.", "Das ist ihre Note."],
     ["This is the backbeat. Play on 2 and on 4. Feel the music push you.", "Das ist der Backbeat. Spiel auf 2 und auf 4. Spür, wie die Musik dich schiebt."],
     ["This is the bass drum.", "Das ist die Bassdrum."],
+    ["Your first song!", "Dein erster Song!"],
+    ["Bass drum on 1 first. Then on 1 and 3. Then on every beat.", "Erst Bassdrum auf der 1. Dann auf 1 und 3. Dann auf jedem Schlag."],
+    ["The little bass drum next to the note shows you where to play.", "Die kleine Bassdrum neben der Note zeigt dir, wo du spielst."],
+    ["Before every change you hear what comes next.", "Vor jedem Wechsel hörst du, was als Nächstes kommt."],
+    ["Song 1", "Song 1"],
+    ["KICK ON 1", "BASSDRUM AUF 1"],
+    ["KICK ON 1 AND 3", "BASSDRUM AUF 1 UND 3"],
+    ["KICK ON EVERY BEAT", "BASSDRUM AUF JEDEM SCHLAG"],
+    ["NEXT: {m}", "GLEICH: {m}"],
+    ["part {a} of {b}", "Teil {a} von {b}"],
     ["This is the hi-hat.", "Das ist die Hi-Hat."],
     ["This is the snare drum.", "Das ist die Snare."],
     ["To my course", "Zu meinem Kurs"],
@@ -24971,7 +24981,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261204-134130';
+  var DL_BUILD = '20261204-144601';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -25597,6 +25607,7 @@ body.tr-on #syncBar { display: none !important; }
     // Säulen nach ihrem Anteil (`_shareOrder`), leere überspringen. Nie dieselbe Übung zweimal
     // hintereinander: wäre die nächste dieselbe wie die letzte, kommt zuerst eine andere Säule
     // (häufig am Anfang, wenn eine große Säule erst eine offene Übung hat).
+    var _sp = _songPathLesson(); if (_sp) return _sp;
     var order = _shareOrder(), hist = _cState.history || [], lastId = hist.length ? hist[hist.length - 1].id : null;
     var fallback = null;
     for (var i = 0; i < order.length; i++) {
@@ -25635,6 +25646,8 @@ body.tr-on #syncBar { display: none !important; }
     var lesson = _shownLesson || _peekLesson();
     _shownLesson = null;
     if (!lesson) return;
+    // Song-Pfad: einfach zum nächsten Schritt, keine Tempostufen, keine Rotation
+    if (lesson.song) { _cState.songPath = lesson.song; _saveState(); return; }
     var cat = lesson.cat;
     var cs  = _cState.cats[cat];
     var entry = cs.active.find(function(e){ return e.id === lesson.entry.id; });
@@ -25765,7 +25778,7 @@ body.tr-on #syncBar { display: none !important; }
     if (playing) stopExercise();
     var h  = _navHistory[pos];
     if (!h) return;
-    var ex = EXERCISES.find(function(e){ return e.id === h.id; });
+    var ex = EXERCISES.find(function(e){ return e.id === h.id; }) || _songById(h.id);
     if (!ex) return;
     _navPos = pos;
     _setGroove(ex, h.bpm);
@@ -26555,7 +26568,7 @@ body.tr-on #syncBar { display: none !important; }
   // Die Abweichung zur nächsten Tempostufe gleicht playbackRate aus (verschiebt alles gemeinsam um höchstens ~½ Halbton).
   // Bau-Skript: Drumlion/Suno-Begleitmusik/build_song.py. Vorerst nur Stil Pop, nur 4/4 ohne Shuffle, nur Dev.
   // Schlüssel = Stil (Begleitmusik) oder `song` einer Song-Lektion (SONG_EX, 04.12.2026)
-  var SUNO_SONGS = { pop: 'mus/pop100/', song1a: 'mus/song1a/', song1b: 'mus/song1b/' };
+  var SUNO_SONGS = { pop: 'mus/pop100/', song1a: 'mus/song1a/' };
   var _sunJs = {}, _sunBuf = {}, _sunReq = {};
   var _sun = null;            // aktiver Song der laufenden Übung: { dir, js, P, r, mult, harm, bass:{} }
   var _sunSrc = [];           // geplante Quellen (zum Stoppen)
@@ -29613,9 +29626,21 @@ body.tr-on #syncBar { display: none !important; }
                hihatHands: 'one', showLabels: true, minBPM: 70, maxBPM: 70, step: 5, beats: bars[0].beats, bars: bars,
                parts: [{ at: 0, m: 'KICK ON 1', say: 'sg_k1' }, { at: 8, m: 'KICK ON 1 AND 3', say: 'sg_k13' }, { at: 16, m: 'KICK ON EVERY BEAT', say: 'sg_k1234' }] };
     };
-    // Zwei Suno-Kandidaten zum Vergleichen (Erwin, 04.12.: „normaler song aber nicht kindlich“)
-    return [song1(9001, 'song1a', 'Song 1 · Version A'), song1(9002, 'song1b', 'Song 1 · Version B')];
+    // Erwin 04.12.: Version A (ein Akkord pro Takt) bleibt, B ist raus
+    return [song1(9001, 'song1a', 'Song 1')];
   })();
+  // Song-Pfad (Erwin 04.12.2026): die ersten Kurslektionen, fest der Reihe nach, vor Groove 1 —
+  // Erklärung Bassdrum → Song 1 → Erklärung Snare → Song 2 (Bassdrum + Snare) → Hi-Hat … → Achtel → Groove 1.
+  // Erklärung = LP_EX_INTROS[id], öffnet sich beim ersten Mal vor dem Song. Vorerst nur auf Dev-Geräten.
+  var SONG_PATH = [9001];
+  function _songById(id) { for (var i = 0; i < SONG_EX.length; i++) if (SONG_EX[i].id === id) return SONG_EX[i]; return null; }
+  function _songPathLesson() {
+    if (!_devMode || !SONG_EX || !_cState) return null;
+    var k = parseInt(_cState.songPath, 10); if (!(k >= 0)) k = 0;
+    var ex = k < SONG_PATH.length ? _songById(SONG_PATH[k]) : null;
+    if (!ex) return null;
+    return { ex: ex, bpm: ex.maxBPM, sphm: bpmToSphm(ex.maxBPM, ex), entry: { id: ex.id, bpmStep: 0 }, cat: 'songs', song: k + 1 };
+  }
   // Erklärungen vor einer bestimmten Übung, beim ersten Mal (für alle, unabhängig von LP_PUBLIC)
   // Groove 20 (Erwin, 25.11.2026: „vor dem ersten Durchgang eine kurze Animation, Four on the Floor erklärt“)
   var LP_EX_INTROS = {
@@ -29635,6 +29660,13 @@ body.tr-on #syncBar { display: none !important; }
       { k: 'tips', v: 'lp_mb4', h: 'Make it smooth.', items: ['Hold the stick a little firmer than usual, but stay relaxed.', 'Keep the sticks low. Press into the head instead of lifting high.', 'Every buzz the same length and the same volume.', 'Start slowly. Listen for a long, even sound without gaps.'] }
     ] }
   };
+  // Song 1 (Song-Pfad, 04.12.2026): Bassdrum erklären wie die Launchpad-Mission, statt Übung kommt der Song
+  LP_EX_INTROS[9001] = { id: 'isong1', icon: '🦶', t: 'The bass drum', d: '', steps: [
+    { k: 'focus', inst: 'kick', v: 'lp_kick1', h: 'This is the bass drum.', p: "It's also called the kick. It's the big drum on the floor. Tap it." },
+    { k: 'how', inst: 'kick', v: 'lp_kick2', h: 'Play it with your right foot.', p: 'Press the pedal down and let it bounce back up. Heel down, use your ankle.' },
+    { k: 'note', inst: 'kick', v: 'lp_kick3', h: 'This is its note.', p: 'The bass drum sits in the bottom space of the staff.' },
+    { k: 'tips', v: 'sg_go', h: 'Your first song!', items: ['Bass drum on 1 first. Then on 1 and 3. Then on every beat.', 'The little bass drum next to the note shows you where to play.', 'Before every change you hear what comes next.'] }
+  ] };
   // Erklärungen vor dem ersten Kontakt mit einem Bereich im Kurs (einmal; Fortschritt wie die Missionen in _ach.lp)
   var LP_INTROS = {
     coordination: { id: 'icoord', icon: '🧠', t: 'Coordination & independence', d: '', steps: [
@@ -30416,8 +30448,8 @@ body.tr-on #syncBar { display: none !important; }
     document.getElementById('dgAgain').addEventListener('click', startExercise);
     document.getElementById('dgNextLesson').addEventListener('click', _doneNext);
     _doneNextArmed = true;
-    // Nur nach Kurs-Lektionen fragen, nicht im Einstufungstest
-    _showFeedback(!_rampMode);
+    // Nur nach Kurs-Lektionen fragen, nicht im Einstufungstest und nicht nach Songs des Song-Pfads
+    _showFeedback(!_rampMode && !(_shownLesson && _shownLesson.song));
   }
 
   function stopExercise() {
