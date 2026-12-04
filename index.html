@@ -24981,7 +24981,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261204-144601';
+  var DL_BUILD = '20261204-145403';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -26599,7 +26599,7 @@ body.tr-on #syncBar { display: none !important; }
   // song.json laden (einmal je Song), nur geprüfte Zahlen übernehmen (Daten von außen)
   function _sunJson(dir, cb) {
     if (_sunJs[dir]) { cb(_sunJs[dir]); return; }
-    fetch(dir + 'song.json').then(function(r) { if (!r.ok) throw 0; return r.json(); }).then(function(js) {
+    fetch(dir + 'song.json?v=' + DL_BUILD).then(function(r) { if (!r.ok) throw 0; return r.json(); }).then(function(js) {
       var ok = js && Array.isArray(js.tempi) && js.tempi.length && Array.isArray(js.order) && Array.isArray(js.roots) && Array.isArray(js.bass);
       if (!ok) return;
       var c = { tempi: js.tempi.map(function(x) { return +x; }).filter(function(x) { return x > 20 && x < 400; }),
@@ -26610,7 +26610,14 @@ body.tr-on #syncBar { display: none !important; }
                   return x == null ? null : (x | 0);
                 }), fixed: !!js.fixed,
                 bass: js.bass.map(function(x) { return x | 0; }).filter(function(x) { return x > 12 && x < 80; }),
-                mark: Math.min(1, Math.max(0, +js.mark || 0)), pre: Math.min(16, Math.max(0, +js.pre || 0)) };
+                mark: Math.min(1, Math.max(0, +js.mark || 0)), pre: Math.min(16, Math.max(0, +js.pre || 0)),
+                beats: Math.min(12, Math.max(1, js.beats | 0 || 4)),
+                // Basslinie je Takt [[Schlag, Ton], …] (Erwin 04.12.2026: „er muss immer dem song folgen“)
+                line: Array.isArray(js.line) ? js.line.map(function(bar) {
+                  return Array.isArray(bar) ? bar.filter(Array.isArray).slice(0, 64).map(function(e) {
+                    return [Math.min(12, Math.max(0, +e[0] || 0)), e[1] == null ? null : (e[1] | 0)];
+                  }) : [];
+                }) : null };
       if (!c.tempi.length || !c.order.length || c.loop >= c.order.length) return;
       _sunJs[dir] = c; cb(c);
     }).catch(function() {});
@@ -26714,14 +26721,42 @@ body.tr-on #syncBar { display: none !important; }
   // ihr Grundton, und ein Ton aus der ersten Hälfte endet spätestens am Wechsel.
   function _sunBassHit(bar, frac, t, dur, barDur) {
     if (!_sunReady()) return;
-    var s = _sun, js = s.js, pos = (bar + frac) * s.mult, sb = Math.floor(pos + 1e-6), root = js.roots[_sunSeq(sb)];
+    var s = _sun, js = s.js, pos = (bar + frac) * s.mult, sb = Math.floor(pos + 1e-6), root;
+    // Mit Basslinie: auf dem Kick der Ton, den Sunos Bass gerade spielt; wechselt der Song vor dem nächsten
+    // Kick den Ton, setzt der neue Ton dort ein (keine Stille, kein falscher Ton)
+    if (js.line && barDur > 0) {
+      var spb = barDur / s.mult, end = pos + dur / spb, x = pos, B = js.beats, guard = 0;
+      var lineOf = function(p) { return js.line[_sunSeq(Math.floor(p + 1e-6))] || []; };
+      var at = function(p) {
+        var L = lineOf(p), f = (p - Math.floor(p + 1e-6)) * B, r = null;
+        for (var i = 0; i < L.length; i++) if (L[i][0] <= f + 1e-3) r = L[i][1];
+        return r;
+      };
+      var nextCh = function(p) {
+        var b = Math.floor(p + 1e-6), L = lineOf(p), f = (p - b) * B;
+        for (var i = 0; i < L.length; i++) if (L[i][0] > f + 1e-3) return b + L[i][0] / B;
+        return b + 1;
+      };
+      while (x < end - 1e-4 && guard++ < 64) {
+        var p = at(x), n = nextCh(x);
+        while (n < end - 1e-4 && at(n) === p && guard++ < 64) n = nextCh(n);   // gleicher Ton klingt weiter
+        var e = Math.min(n, end);
+        if (p != null) _sunBassNote(p, t + (x - pos) * spb, (e - x) * spb);
+        x = e;
+      }
+      return;
+    }
+    root = js.roots[_sunSeq(sb)];
     if (Array.isArray(root)) {
       var fin = pos - sb, h = fin < 0.5 - 1e-6 ? 0 : 1;
       if (h === 0 && root[1] !== root[0] && barDur > 0) dur = Math.min(dur, (0.5 - fin) * barDur / s.mult);
       root = root[h];
     }
     if (root == null) return;                                   // Break im Song: kein Bass
-    var best = null;
+    _sunBassNote(root, t, dur);
+  }
+  function _sunBassNote(root, t, dur) {
+    var s = _sun, js = s.js, best = null;
     js.bass.forEach(function(m) { if (s.bass[m] && (best == null || Math.abs(m - root) < Math.abs(best - root))) best = m; });
     if (best == null) return;
     var rate = Math.pow(2, (root - best) / 12) * s.r, bb = s.bass[best];
