@@ -24971,7 +24971,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261204-132536';
+  var DL_BUILD = '20261204-134130';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -28980,6 +28980,8 @@ body.tr-on #syncBar { display: none !important; }
     var ciNextTime = aCtx ? aCtx.currentTime : 0;
     // Suno-Auftakt fällt in den Einzähler und endet auf der ersten Eins (siehe _sunPickup)
     _sunPickup(bpm, ciNextTime + seq.length * beatMs / 1000);
+    // Song-Lektion: Sarahs Teil-Ansagen schon im Einzähler laden, die erste kommt im ersten Takt
+    if (GROOVE.parts) GROOVE.parts.forEach(function(p) { if (p.say) _vLoad(p.say); });
 
     function fireBeat(i) {
       var s = seq[i];
@@ -29128,6 +29130,21 @@ body.tr-on #syncBar { display: none !important; }
       }
       return null;
     }
+    // Sarah sagt den Teil an (Erwin 04.12.2026: „text plus sprachansagen“): den ersten Teil auf Schlag 2 seines
+    // ersten Takts, jeden weiteren im Takt davor so, dass die Ansage kurz vor dem Wechsel endet.
+    if (mb && GROOVE.parts) GROOVE.parts.forEach(function(p) { if (p.say) _vLoad(p.say); });
+    function songSay(realBar, when, beatSec) {
+      var P = GROOVE.parts; if (!mb || !P) return;
+      var barSec = beatSec * (GROOVE.beatsPerBar || 4);
+      for (var i = 0; i < P.length; i++) {
+        if (!P[i].say || !_vHas(P[i].say)) continue;
+        if (i === 0 && P[i].at === realBar) _vPlay(P[i].say, when + beatSec, _voiceVol);
+        else if (i > 0 && P[i].at === realBar + 1) {
+          var d = _vBuf[_vKey(P[i].say)].dur;
+          _vPlay(P[i].say, when + Math.min(beatSec, Math.max(0, barSec - d - beatSec * 0.5)), _voiceVol);
+        }
+      }
+    }
     // totalRealBars = tatsächliche Takte (für Info-Anzeige)
     var totalRealBars = mb ? loopBars * mb.bars : totalBars;
 
@@ -29211,6 +29228,7 @@ body.tr-on #syncBar { display: none !important; }
         // Stück: jeder Takt mit eigenem Raster, Klick nach dessen Teilung
         var _ms = mb.slots[bt];
         if (_ms.s === 0) _info = infoLine(br, bt);
+        if (_ms.s === 0 && GROOVE.parts) songSay(br * mb.bars + _ms.bar, when, eighthMs / 1000 * ticksPerBeat);
         _ms.notes.forEach(function(n) { if (!n.rest) playSound(n.inst, when); });
         musTick(bt, br, when);   // Song-Lektion (04.12.2026)
         // Zählzeit × Teilung + Platz: stimmt auch, wenn das Raster im Takt wechselt (wie bei grid2)
@@ -29593,7 +29611,7 @@ body.tr-on #syncBar { display: none !important; }
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16].forEach(function(j) { bars[j].kickHint = true; });
       return { id: id, cat: 'grooves', song: song, name: name, catLabel: 'Songs', noteValue: 'quarter',
                hihatHands: 'one', showLabels: true, minBPM: 70, maxBPM: 70, step: 5, beats: bars[0].beats, bars: bars,
-               parts: [{ at: 0, m: 'KICK ON 1' }, { at: 8, m: 'KICK ON 1 AND 3' }, { at: 16, m: 'KICK ON EVERY BEAT' }] };
+               parts: [{ at: 0, m: 'KICK ON 1', say: 'sg_k1' }, { at: 8, m: 'KICK ON 1 AND 3', say: 'sg_k13' }, { at: 16, m: 'KICK ON EVERY BEAT', say: 'sg_k1234' }] };
     };
     // Zwei Suno-Kandidaten zum Vergleichen (Erwin, 04.12.: „normaler song aber nicht kindlich“)
     return [song1(9001, 'song1a', 'Song 1 · Version A'), song1(9002, 'song1b', 'Song 1 · Version B')];
