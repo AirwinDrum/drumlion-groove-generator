@@ -2256,6 +2256,11 @@ body.tr-on #syncBar { display: none !important; }
   .sb-vid-sec.in, .sb-vid-count.pop, .sb-vid-head-line.beat { animation: none; }
   .sb-vid-sec.in { opacity: 1; }
 }
+/* Bassdrum-Sprechblase in Song-Lektionen (04.12.2026) */
+.kick-hint .kh-b { fill: var(--dl-raise, #222); stroke: var(--dl-gold-ink, #d4b45a); stroke-width: 1.2; stroke-linejoin: round; }
+.kick-hint .kh-f { fill: var(--dl-raise, #222); stroke: none; }
+.kick-hint .kh-d { fill: none; stroke: var(--dl-ink, #eee); stroke-width: 1.3; stroke-linecap: round; }
+.kick-hint .kh-h { fill: var(--dl-gold-ink, #d4b45a); fill-opacity: .35; }
 /* ── Song-Player für Mitglieder (21.10.2026) — folgt dem Farbschema (--dl-*) ── */
 .sp {
   position: fixed; inset: 0; z-index: 10002; display: none;
@@ -24966,7 +24971,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261203-181806';
+  var DL_BUILD = '20261204-132536';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -25953,6 +25958,11 @@ body.tr-on #syncBar { display: none !important; }
       return [{ bpm: t, bars: bars, dur: bars * secPerBar }];
     }
 
+    // Song-Lektion: genau einmal der ganze Song, ein Block (04.12.2026)
+    if (GROOVE.song && GROOVE.bars) {
+      var sgb = GROOVE.bars.length;
+      return [{ bpm: t, bars: sgb, dur: sgb * (GROOVE.beatsPerBar || 4) * 60 / t }];
+    }
     // Freies Üben: ein Block im gewählten Tempo, ohne Anlauf
     if (_freeMode) {
       var fb = getBarsFromBase(t, _blockBase(t));
@@ -26544,7 +26554,8 @@ body.tr-on #syncBar { display: none !important; }
   // Langsame Übungen (< 60 BPM) spielen die Musik doppelt so schnell, schnelle (> 145) halb so schnell.
   // Die Abweichung zur nächsten Tempostufe gleicht playbackRate aus (verschiebt alles gemeinsam um höchstens ~½ Halbton).
   // Bau-Skript: Drumlion/Suno-Begleitmusik/build_song.py. Vorerst nur Stil Pop, nur 4/4 ohne Shuffle, nur Dev.
-  var SUNO_SONGS = { pop: 'mus/pop100/' };
+  // Schlüssel = Stil (Begleitmusik) oder `song` einer Song-Lektion (SONG_EX, 04.12.2026)
+  var SUNO_SONGS = { pop: 'mus/pop100/', song1a: 'mus/song1a/', song1b: 'mus/song1b/' };
   var _sunJs = {}, _sunBuf = {}, _sunReq = {};
   var _sun = null;            // aktiver Song der laufenden Übung: { dir, js, P, r, mult, harm, bass:{} }
   var _sunSrc = [];           // geplante Quellen (zum Stoppen)
@@ -26566,7 +26577,8 @@ body.tr-on #syncBar { display: none !important; }
       }, function() { _sunReq[url] = null; });
     }).catch(function() { _sunReq[url] = null; });
   }
-  function _sunPick(T) {
+  function _sunPick(T, js) {
+    if (js && js.fixed) return 1;               // Song-Lektion: Tempostufen decken das Tempo direkt ab
     if (!(T > 0)) return 1;
     return T < 60 ? 2 : T > 145 ? 0.5 : 1;
   }
@@ -26579,7 +26591,11 @@ body.tr-on #syncBar { display: none !important; }
       if (!ok) return;
       var c = { tempi: js.tempi.map(function(x) { return +x; }).filter(function(x) { return x > 20 && x < 400; }),
                 order: js.order.map(function(x) { return x | 0; }), loop: Math.max(0, js.loop | 0),
-                roots: js.roots.map(function(x) { return x == null ? null : (x | 0); }),
+                // Grundton je Takt, oder [1. Hälfte, 2. Hälfte] bei Akkordwechsel auf der 3 (Song 1, 04.12.2026)
+                roots: js.roots.map(function(x) {
+                  if (Array.isArray(x)) return x.slice(0, 2).map(function(y) { return y == null ? null : (y | 0); });
+                  return x == null ? null : (x | 0);
+                }), fixed: !!js.fixed,
                 bass: js.bass.map(function(x) { return x | 0; }).filter(function(x) { return x > 12 && x < 80; }),
                 mark: Math.min(1, Math.max(0, +js.mark || 0)), pre: Math.min(16, Math.max(0, +js.pre || 0)) };
       if (!c.tempi.length || !c.order.length || c.loop >= c.order.length) return;
@@ -26593,16 +26609,18 @@ body.tr-on #syncBar { display: none !important; }
   }
   function _sunKey() {
     if (!GROOVE || !_musWanted()) return '';
+    if (GROOVE.song) return SUNO_SONGS[GROOVE.song] ? GROOVE.song : '';
     var st = _musStyleFor(GROOVE);
     return (SUNO_SONGS[st.k] && !st.sw && (GROOVE.beatsPerBar || 4) === 4) ? st.k : '';
   }
   function _sunStart(key, T) {
     _sun = null;
     var dir = SUNO_SONGS[key]; if (!dir || !aCtx) return;
-    var s = { dir: dir, js: null, P: 0, r: 1, mult: _sunPick(T), harm: null, bass: {} };
+    var s = { dir: dir, js: null, P: 0, r: 1, mult: 1, harm: null, bass: {} };
     _sun = s;
     _sunJson(dir, function(js) {
       if (_sun !== s) return;
+      s.mult = _sunPick(T, js);
       s.js = js; s.P = _sunNear(js, T * s.mult); s.r = T * s.mult / s.P;
       _sunLoad(dir + 'h' + s.P + '.mp3', function(b) { if (_sun === s) s.harm = b; });
       js.bass.forEach(function(m) { _sunLoad(dir + 'b' + m + '.mp3', function(b) { if (_sun === s) s.bass[m] = b; }); });
@@ -26625,7 +26643,7 @@ body.tr-on #syncBar { display: none !important; }
     var dir = SUNO_SONGS[key], tok = {}; _sunPreTok = tok;
     _sunJson(dir, function(js) {
       if (_sunPreTok !== tok) return;
-      var S = T * _sunPick(T), P = _sunNear(js, S), r = S / P;
+      var S = T * _sunPick(T, js), P = _sunNear(js, S), r = S / P;
       js.bass.forEach(function(m) { _sunLoad(dir + 'b' + m + '.mp3', function() {}); });
       _sunLoad(dir + 'h' + P + '.mp3', function(h) {
         if (_sunPreTok !== tok || !playing || !(js.pre > 0)) return;
@@ -26678,10 +26696,17 @@ body.tr-on #syncBar { display: none !important; }
       p = q;
     }
   }
-  // Bass auf einem Kick: frac = Lage des Kicks im Takt (0–1), dur = bis zum nächsten Kick/Taktende
-  function _sunBassHit(bar, frac, t, dur) {
+  // Bass auf einem Kick: frac = Lage des Kicks im Takt (0–1), dur = bis zum nächsten Kick/Taktende,
+  // barDur = Länge des Übungstakts. Wechselt der Akkord auf der 3 (roots-Eintrag [a, b]), gilt je Hälfte
+  // ihr Grundton, und ein Ton aus der ersten Hälfte endet spätestens am Wechsel.
+  function _sunBassHit(bar, frac, t, dur, barDur) {
     if (!_sunReady()) return;
-    var s = _sun, js = s.js, pos = (bar + frac) * s.mult, root = js.roots[_sunSeq(Math.floor(pos + 1e-6))];
+    var s = _sun, js = s.js, pos = (bar + frac) * s.mult, sb = Math.floor(pos + 1e-6), root = js.roots[_sunSeq(sb)];
+    if (Array.isArray(root)) {
+      var fin = pos - sb, h = fin < 0.5 - 1e-6 ? 0 : 1;
+      if (h === 0 && root[1] !== root[0] && barDur > 0) dur = Math.min(dur, (0.5 - fin) * barDur / s.mult);
+      root = root[h];
+    }
     if (root == null) return;                                   // Break im Song: kein Bass
     var best = null;
     js.bass.forEach(function(m) { if (s.bass[m] && (best == null || Math.abs(m - root) < Math.abs(best - root))) best = m; });
@@ -26698,7 +26723,7 @@ body.tr-on #syncBar { display: none !important; }
   }
   function _musWanted() {
     return (MUS_PUBLIC || _devMode) && _musVol > 0 && !_rampMode && !!GROOVE &&
-           (GROOVE.cat === 'grooves' || GROOVE.cat === 'fillins');
+           (GROOVE.cat === 'grooves' || GROOVE.cat === 'fillins' || !!GROOVE.song);
   }
   function _musHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
   // Fester Zufall je Übung (gleiche Übung = gleiche Musik)
@@ -26722,7 +26747,7 @@ body.tr-on #syncBar { display: none !important; }
     _musBus.gain.value = _musGain();
     _musBus.connect(_aOut());
     // Suno-Song, wenn es für den Stil einen gibt (nur 4/4 ohne Shuffle)
-    if (SUNO_SONGS[st.k] && !_musSwing && (GROOVE.beatsPerBar || 4) === 4) _sunStart(st.k, +T || 0);
+    var _sk = _sunKey(); if (_sk) _sunStart(_sk, +T || 0);
   }
   function _musStop() {
     _sunStop();
@@ -27126,6 +27151,26 @@ body.tr-on #syncBar { display: none !important; }
     try { renderNot(cur == null ? -1 : cur, false, { svg: svg, plain: true }); } catch (e) {}
     finally { GROOVE = keep; }
     if (svg._vb) svg.setAttribute('viewBox', svg._vb);
+    if (b.kickHint) _kickHintDraw(svg);
+  }
+  // Bassdrum-Hinweis für Einsteiger (Erwin, 04.12.2026: „mach einfach ne kleine Bassdrum in einer Sprechblase
+  // daneben … Nur in den Song-Lektionen ganz am Anfang. danach immer seltener“): an jedem Kick-Notenkopf
+  // (Zeile 3,5 = y 68) eine Sprechblase mit einer kleinen Bassdrum. Gesteuert je Takt über `kickHint`.
+  function _kickHintDraw(svg) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var mk = function(tag, at, par) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); (par || svg).appendChild(e); return e; };
+    Array.prototype.forEach.call(svg.querySelectorAll('ellipse'), function(h) {
+      if (Math.abs(+h.getAttribute('cy') - 68) > 0.5) return;
+      // rechts neben dem Kopf, im Notensystem (die Blase deckt die Linien ab), Spitze zeigt auf den Kopf
+      var g = mk('g', { 'class': 'kick-hint', transform: 'translate(' + (+h.getAttribute('cx') + 9) + ',33)', 'aria-hidden': 'true' });
+      mk('polygon', { points: '6,24 -2,34 6,30', 'class': 'kh-b' }, g);
+      mk('rect', { x: 6, y: 0, width: 40, height: 32, rx: 8, 'class': 'kh-b' }, g);
+      mk('polygon', { points: '7.2,24.6 0.5,32.2 7.2,29', 'class': 'kh-f' }, g);
+      mk('line', { x1: 19, y1: 26, x2: 16.5, y2: 29.5, 'class': 'kh-d' }, g);
+      mk('line', { x1: 33, y1: 26, x2: 35.5, y2: 29.5, 'class': 'kh-d' }, g);
+      mk('circle', { cx: 26, cy: 15, r: 10, 'class': 'kh-d' }, g);
+      mk('circle', { cx: 26, cy: 15, r: 5.8, 'class': 'kh-d kh-h' }, g);
+    });
   }
   // Kachel auf die Notenlinien zuschneiden: Nachbartakte teilen sich einen Taktstrich, die Linien
   // laufen durch. Nur der erste Takt einer Zeile (bzw. des Bands) behält den linken Strich.
@@ -29073,18 +29118,32 @@ body.tr-on #syncBar { display: none !important; }
       return null;
     }
 
+    // Song-Lektion (04.12.2026, Erwin: „Am Stück, Teile hintereinander“): Wechsel einen Takt vorher ankündigen,
+    // im ersten Takt eines Teils seinen Namen zeigen. `parts` = [{ at: Takt, m: Name }]
+    function songCue(realBar) {
+      var P = GROOVE.parts; if (!mb || !P || !P.length) return null;
+      for (var i = 0; i < P.length; i++) {
+        if (P[i].at === realBar) return { s: 'now', z: -1, m: _t(P[i].m), u: _t('part {a} of {b}', { a: i + 1, b: P.length }) };
+        if (P[i].at === realBar + 1 && realBar >= 0) return { s: 'warn', z: -1, m: _t('NEXT: {m}', { m: _t(P[i].m) }), u: _t('get ready') };
+      }
+      return null;
+    }
     // totalRealBars = tatsächliche Takte (für Info-Anzeige)
     var totalRealBars = mb ? loopBars * mb.bars : totalBars;
 
     // Begleitmusik (siehe _musWanted): Bass auf den Kicks, Akkord auf Snare-Zählzeiten, Fläche je Takt
-    var musOn = !mb && _musWanted();
+    // Stücke (mb) nur als Song-Lektion mit Suno-Song (`song`, 04.12.2026)
+    var musOn = (!mb || !!GROOVE.song) && _musWanted();
     if (musOn) _musStart(cb.bpm); else _musStop();
-    function slotN(i) { return (isFill ? (i < n1 ? GROOVE.beats[i] : GROOVE.beats2[i - n1]) : GROOVE.beats[i]) || []; }
+    var mbStart = null;   // erster Slot je Takt eines Stücks (+ Ende)
+    if (mb) { mbStart = []; mb.slots.forEach(function(x, i) { if (x.s === 0) mbStart.push(i); }); mbStart.push(mb.slots.length); }
+    function slotN(i) { return (mb ? mb.slots[i].notes : isFill ? (i < n1 ? GROOVE.beats[i] : GROOVE.beats2[i - n1]) : GROOVE.beats[i]) || []; }
     function hasKick(i) { return slotN(i).some(function(n) { return !n.rest && n.inst === 'kick'; }); }
     function musTick(bt, br, when) {
       if (!musOn || !_musBus) return;
       var inFill = isFill && bt >= n1, b0 = inFill ? n1 : 0, bEnd = (isFill && !inFill) ? n1 : phraseLen;
       var realBar = isFill ? br * 2 + (inFill ? 1 : 0) : br, tk = tickSecAt(when), k, u;
+      if (mb) { var _mbar = mb.slots[bt].bar; b0 = mbStart[_mbar]; bEnd = mbStart[_mbar + 1]; realBar = br * mb.bars + _mbar; }
       if (_sun) {
         // Suno-Song: Harmonie je Takt, Bass-Ton aus dem Song auf jedem Kick (statt Synthesizer)
         if (bt === b0) { u = 0; for (k = b0; k < bEnd; k++) u += slotMul(k); _sunHarmBar(realBar, when, u * tk); }
@@ -29092,10 +29151,11 @@ body.tr-on #syncBar { display: none !important; }
           var uBar = 0, uPos = 0;
           for (k = b0; k < bEnd; k++) { if (k < bt) uPos += slotMul(k); uBar += slotMul(k); }
           u = slotMul(bt); for (k = bt + 1; k < bEnd && !hasKick(k); k++) u += slotMul(k);
-          _sunBassHit(realBar, uPos / uBar, when, u * tk);
+          _sunBassHit(realBar, uPos / uBar, when, u * tk, uBar * tk);
         }
         return;
       }
+      if (mb) return;   // Stücke: nur Suno, kein Synthesizer
       if (bt === b0) {
         u = 0; for (k = b0; k < bEnd; k++) u += slotMul(k);
         _musPad(realBar, when, u * tk);
@@ -29152,6 +29212,7 @@ body.tr-on #syncBar { display: none !important; }
         var _ms = mb.slots[bt];
         if (_ms.s === 0) _info = infoLine(br, bt);
         _ms.notes.forEach(function(n) { if (!n.rest) playSound(n.inst, when); });
+        musTick(bt, br, when);   // Song-Lektion (04.12.2026)
         // Zählzeit × Teilung + Platz: stimmt auch, wenn das Raster im Takt wechselt (wie bei grid2)
         scheduleMetroClicks(_ms.b * _ms.q + _ms.p, eighthMs/1000 * ticksPerBeat / _ms.q, _ms.q, when);
       } else if (isFill) {
@@ -29204,7 +29265,7 @@ body.tr-on #syncBar { display: none !important; }
       }
       // Der Hinweis wechselt an derselben Taktgrenze wie die Infozeile.
       _visQ.push({ t: when, bt: bt, info: _info,
-                   cue: (_info != null) ? cueFor(br) : undefined,
+                   cue: (_info != null) ? ((mb && GROOVE.parts) ? songCue(br * mb.bars + mb.slots[bt].bar) : cueFor(br)) : undefined,
                    bar: (_info != null) ? _barTxt : undefined });
     }
 
@@ -29513,6 +29574,30 @@ body.tr-on #syncBar { display: none !important; }
   LP_EX.lp_rud = _lpEx('lp_rud', [[_LP_SN], [_LP_SN], [_LP_SN], [_LP_SN], [_LP_SN], [_LP_SN], [_LP_SN], [_LP_SN]], 'eighth');
   LP_EX.lp_rud.stickings = ['R', 'L', 'R', 'L', 'R', 'L', 'R', 'L'];
   LP_EX.lp_read = _lpEx('lp_read', [[_LP_SN], [], [_LP_SN], [_LP_SN], [_LP_SN], [], [_LP_SN], [_LP_SN]], 'eighth');
+  // ============================================================
+  // SONG-LEKTIONEN (Songs-Säule, 04.12.2026, Erwin: „Der aller erste Song. Noch vor dem Groove 1 … erstmal nur
+  // eine bassdrum jeden Takt auf die eins. Im nächsten Teil … auf 1 und 3, dann … auf alle vier Schläge.
+  // Erst im nächsten Song soll dann die Snare dazu kommen“). Ein Stück (`bars`) = der ganze Song am Stück,
+  // Teile werden angesagt (`parts`), Begleitung = Suno-Song `song` (SUNO_SONGS), Bass auf jedem Kick.
+  // Vorerst nur Dev: nicht in EXERCISES (keine Kurs-Pools, keine Level), Start über „My Exercises“.
+  // ============================================================
+  var SONG_EX = (function() {
+    var K = function() { return { inst: 'kick', line: 3.5, head: 'oval' }; };
+    var bar = function(pat) { return { beats: pat.map(function(x) { return x ? [K()] : []; }), noteValue: 'quarter' }; };
+    var song1 = function(id, song, name) {
+      var bars = [], i;
+      for (i = 0; i < 8; i++) bars.push(bar([1, 0, 0, 0]));
+      for (i = 0; i < 8; i++) bars.push(bar([1, 0, 1, 0]));
+      for (i = 0; i < 8; i++) bars.push(bar([1, 1, 1, 1]));
+      // Bassdrum-Sprechblase: Teil 1 ganz, danach nur noch die ersten Takte eines Teils („immer seltener“)
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16].forEach(function(j) { bars[j].kickHint = true; });
+      return { id: id, cat: 'grooves', song: song, name: name, catLabel: 'Songs', noteValue: 'quarter',
+               hihatHands: 'one', showLabels: true, minBPM: 70, maxBPM: 70, step: 5, beats: bars[0].beats, bars: bars,
+               parts: [{ at: 0, m: 'KICK ON 1' }, { at: 8, m: 'KICK ON 1 AND 3' }, { at: 16, m: 'KICK ON EVERY BEAT' }] };
+    };
+    // Zwei Suno-Kandidaten zum Vergleichen (Erwin, 04.12.: „normaler song aber nicht kindlich“)
+    return [song1(9001, 'song1a', 'Song 1 · Version A'), song1(9002, 'song1b', 'Song 1 · Version B')];
+  })();
   // Erklärungen vor einer bestimmten Übung, beim ersten Mal (für alle, unabhängig von LP_PUBLIC)
   // Groove 20 (Erwin, 25.11.2026: „vor dem ersten Durchgang eine kurze Animation, Four on the Floor erklärt“)
   var LP_EX_INTROS = {
@@ -38717,6 +38802,17 @@ body.tr-on #syncBar { display: none !important; }
       h += '</div>';
     }
     h += '</section>';
+    if (_devMode) {
+      h += '<section class="dl-set-sec"><div class="dl-set-h">Songs (Test)</div><div class="dl-mine-list">';
+      SONG_EX.forEach(function(ex) {
+        h += '<button type="button" class="dl-mine-item" data-free="' + ex.id + '">'
+           +   '<span class="dl-mine-txt"><span class="dl-mine-name">' + _sbEsc(ex.name) + '</span>'
+           +   '<span class="dl-mine-sub">' + _sbEsc(ex.catLabel) + ' · ' + _freeBpmFor(ex) + ' BPM</span></span>'
+           +   '<span class="dl-mine-go">' + _t('Practice →') + '</span>'
+           + '</button>';
+      });
+      h += '</div></section>';
+    }
     body.innerHTML = h;
   }
   document.getElementById('dgSongsBtn').addEventListener('click', function() { _spOpenLib(); });
@@ -38727,7 +38823,8 @@ body.tr-on #syncBar { display: none !important; }
   document.getElementById('dgMineBody').addEventListener('click', function(e) {
     var it = e.target.closest('[data-free]');
     if (!it) return;
-    var ex = EXERCISES.find(function(x) { return x.id === +it.getAttribute('data-free'); });
+    var fid = +it.getAttribute('data-free'), byId = function(x) { return x.id === fid; };
+    var ex = EXERCISES.find(byId) || (_devMode ? SONG_EX.find(byId) : null);
     if (!ex) return;
     _closePanel(mineOverlay);
     _startFree(ex);
@@ -38772,6 +38869,11 @@ body.tr-on #syncBar { display: none !important; }
   document.getElementById('dgFreeDown').addEventListener('click', function() { _freeStep(-5); });
   document.getElementById('dgFreeUp').addEventListener('click', function() { _freeStep(5); });
   document.getElementById('dgFreeBack').addEventListener('click', function() { _loadCurrentLesson(false); });
+  // Dev: Song-Lektion direkt öffnen (?songlesson=1 = SONG_EX[0])
+  try {
+    var _slq = new URLSearchParams(window.location.search).get('songlesson');
+    if (_devMode && /^[1-9]$/.test(_slq || '') && SONG_EX[+_slq - 1]) setTimeout(function() { _startFree(SONG_EX[+_slq - 1]); }, 300);
+  } catch (e) {}
 
   document.getElementById('dgStatsBtn').addEventListener('click', function() {
     _renderStats(true);            // beim Öffnen mit Animation
