@@ -23802,6 +23802,19 @@ body.tr-on #syncBar { display: none !important; }
       e.bpms = _rudTierList(o.minBPM, o.maxBPM);
     });
   })();
+  // Rudiment-Endtempo gedeckelt (Erwin, 07.12.2026, Quadruple Stroke Roll im Dev-Feld auf 150 gestellt).
+  // Alte Stufenliste bleibt in `_RUD_CAP_OLD` für die Umrechnung gespeicherter Stufen (RANGE_MIGRATIONS 'r20261207-quad150').
+  var RUD_MAX_BY_ID = { 1017: 150 };
+  var _RUD_CAP_OLD = {};
+  (function _rudimentCaps() {
+    EXERCISES.forEach(function(e) {
+      var mx = RUD_MAX_BY_ID[e.id];
+      if (!mx || e.cat !== 'rudiments' || !e.bpms || !(e.maxBPM > mx)) return;
+      _RUD_CAP_OLD[e.id] = { minBPM: e.minBPM, maxBPM: e.maxBPM, step: 1, bpms: e.bpms.slice() };
+      e.maxBPM = mx;
+      e.bpms = _rudTierList(e.minBPM, mx);
+    });
+  })();
 
   // Dev-Ranges aus diesem Browser auf die Übungen legen (siehe oben)
   (function _applyDevRanges() {
@@ -24652,6 +24665,9 @@ body.tr-on #syncBar { display: none !important; }
     ,
     // Rudiments in fünf Bändern 5/4/3/2/1 statt Mischform 3er bis 150, darüber 1er (Erwin, 17.11.2026)
     { key: 'r20261117-rudtier', old: _RUD_TIER_OLD }
+    ,
+    // Quadruple Stroke Roll endet bei 150 statt 270 (Erwin, 07.12.2026, RUD_MAX_BY_ID)
+    { key: 'r20261207-quad150', old: _RUD_CAP_OLD }
   ];
   // [von-id, bis-id, alte Werte] ausschreiben; mit `cat` kommen die gedeckelten
   // Übungen dieser Säule dazu (Start und Schrittweite blieben, nur das Ende sank)
@@ -24664,6 +24680,7 @@ body.tr-on #syncBar { display: none !important; }
     return o;
   }
   function _oldRangeBpm(o, i) {
+    if (o.bpms) return o.bpms[Math.max(0, Math.min(o.bpms.length - 1, i))];   // alte Stufenliste (Rudiment-Bänder)
     if (o.warmup) {
       var w = Math.floor((o.minBPM - o.warmup.minBPM) / o.warmup.step);
       if (i < w) return o.warmup.minBPM + i * o.warmup.step;
@@ -24672,6 +24689,7 @@ body.tr-on #syncBar { display: none !important; }
     return o.minBPM + i * o.step;
   }
   function _oldRangeSteps(o) {
+    if (o.bpms) return o.bpms.length;
     var n = Math.max(1, Math.floor((o.maxBPM - o.minBPM) / o.step) + 1);
     if (o.warmup) n += Math.floor((o.minBPM - o.warmup.minBPM) / o.warmup.step);
     return n;
@@ -25000,7 +25018,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261207-175738';
+  var DL_BUILD = '20261207-181441';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
