@@ -995,6 +995,10 @@ body.one-block #dgTotal { display: none !important; }
 /* Lautstärke der Zählstimme (Erwin, 25.11.2026) */
 .metro-voice-vol { display: flex; align-items: center; gap: 8px; padding: 6px 10px 8px; font-size: 12px; color: rgba(var(--dl-ink-rgb),0.7); }
 .metro-voice-vol input { flex: 1; min-width: 70px; accent-color: #C9A84C; }
+.dl-deck-toast { position: fixed; left: 50%; top: 18px; transform: translate(-50%, -8px); z-index: 99999; padding: 8px 16px;
+  border-radius: 999px; background: rgba(20,20,20,0.92); color: #E8C766; font-weight: 800; font-size: 15px; opacity: 0;
+  pointer-events: none; transition: opacity .15s, transform .15s; }
+.dl-deck-toast.on { opacity: 1; transform: translate(-50%, 0); }
 .metro-voice-vol output { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
 /* Schmale Displays zeigen nur das Kürzel — dort steht „+V" für die Zählstimme */
 @media (max-width: 619px) { .metro-div-trigger.voice .metro-div-glyph::after { content: ' +V'; } }
@@ -2499,6 +2503,7 @@ body.tr-on #syncBar { display: none !important; }
               <button class="metro-div-opt metro-voice-opt" id="dgMetroVoice" role="menuitemcheckbox" aria-checked="false">
                 <span class="opt-glyph"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span>Counting voice<kbd class="opt-key">V</kbd><span class="metro-voice-box" aria-hidden="true"></span>
               </button>
+              <label class="metro-voice-vol" id="dgClickVolRow" hidden><span>Click</span><input type="range" id="dgClickVol" min="0" max="150" step="5" value="100" aria-label="Click volume"><output id="dgClickVolV">100 %</output></label>
               <label class="metro-voice-vol"><span>Volume</span><input type="range" id="dgVoiceVol" min="0" max="150" step="5" value="100" aria-label="Counting voice volume"><output id="dgVoiceVolV">100 %</output></label>
               <!-- Begleitmusik zu Grooves und Fills (26.11.2026), 0 = aus; vorerst nur im Dev-Modus sichtbar -->
               <label class="metro-voice-vol" id="dgMusicVolRow" hidden><span>Music</span><input type="range" id="dgMusicVol" min="0" max="100" step="5" value="70" aria-label="Music volume"><output id="dgMusicVolV">70 %</output></label>
@@ -3628,6 +3633,9 @@ body.tr-on #syncBar { display: none !important; }
   // Tasten 1–8 = Klicks pro Viertel (Erwin, 12.11.2026)
   var METRO_KEYS = { '1': 'quarter', '2': 'eighth', '3': 'triplet', '4': 'sixteenth', '5': 'quintuplet', '6': 'sextuplet', '7': 'septuplet', '8': 'thirtysecond' };
   var _VOICE_VOL_KEY = 'drumlion_v1_voicevol';
+  // Klick-Lautstärke 0–150 % (Erwin, 07.12.2026, fürs iPhone-Streamdeck), auf dem Gerät gespeichert
+  var _CLICK_VOL_KEY = 'drumlion_v1_clickvol';
+  var _clickVol = (function() { try { var v = parseInt(localStorage.getItem(_CLICK_VOL_KEY), 10); if (v >= 0 && v <= 150) return v / 100; } catch (e) {} return 1; })();
   var _voiceVol = (function() { try { var v = parseInt(localStorage.getItem(_VOICE_VOL_KEY), 10); if (v >= 0 && v <= 150) return v / 100; } catch (e) {} return 1; })();
   var metronomeVoice = false;   // Zählstimme „1 2 3 4" zusätzlich zur Unterteilung (20.10.2026)
 
@@ -24992,7 +25000,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261207-173413';
+  var DL_BUILD = '20261207-175738';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -26439,10 +26447,12 @@ body.tr-on #syncBar { display: none !important; }
     if (!aCtx) return;
     var t = (when !== undefined && when > aCtx.currentTime) ? when : aCtx.currentTime;
     t += CLICK_OFFSET; // Kompensation für MP3-Encoder-Delay
+    var gv = (vol !== undefined ? vol : 0.46) * _clickVol;
+    if (!(gv > 0.0005)) return;
     var o = aCtx.createOscillator(), g = aCtx.createGain();
     o.connect(g); g.connect(_aOut());
     o.frequency.value = accent ? 1500 : 1100;
-    g.gain.setValueAtTime(vol !== undefined ? vol : 0.46, t);
+    g.gain.setValueAtTime(gv, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
     o.type = 'sine'; o.start(t); o.stop(t + 0.06);
   }
@@ -38249,6 +38259,20 @@ body.tr-on #syncBar { display: none !important; }
         vvolT = setTimeout(function() { if (playing) return; try { initA(); if (aCtx) playCountVoice('1', aCtx.currentTime + 0.05); } catch (e) {} }, 180);   // Hörprobe
       });
     }
+    var cvol = document.getElementById('dgClickVol'), cvolV = document.getElementById('dgClickVolV'), crow = document.getElementById('dgClickVolRow'), cvolT = 0;
+    if (cvol && crow) {
+      crow.hidden = !_devMode;
+      cvol.value = Math.round(_clickVol * 100); cvolV.textContent = cvol.value + ' %';
+      cvol.addEventListener('click', function(e) { e.stopPropagation(); });
+      cvol.addEventListener('keydown', function(e) { e.stopPropagation(); });
+      cvol.addEventListener('input', function() {
+        var v = Math.max(0, Math.min(150, parseInt(cvol.value, 10) || 0));
+        _clickVol = v / 100; cvolV.textContent = v + ' %';
+        try { localStorage.setItem(_CLICK_VOL_KEY, String(v)); } catch (e) {}
+        clearTimeout(cvolT);
+        cvolT = setTimeout(function() { if (playing) return; try { initA(); if (aCtx) playCountClick(true, 1.0, aCtx.currentTime + 0.05); } catch (e) {} }, 180);   // Hörprobe
+      });
+    }
     var mvol = document.getElementById('dgMusicVol'), mvolV = document.getElementById('dgMusicVolV'), mrow = document.getElementById('dgMusicVolRow');
     if (mvol && mrow) {
       mrow.hidden = !(MUS_PUBLIC || _devMode);
@@ -38765,7 +38789,32 @@ body.tr-on #syncBar { display: none !important; }
                                         : _t('No pad found. Plug it in and it connects by itself.');
       connectBtn.hidden = true;
     }
+    // iPhone-Streamdeck (Erwin, 07.12.2026): Lautstärken in 10er-Schritten über die Regler im Metronom-Menü
+    var VOLS = { cv: ['dgClickVol', 'Click'], vv: ['dgVoiceVol', 'Voice'], mv: ['dgMusicVol', 'Music'] };
+    function volStep(id, dir) {
+      var r = document.getElementById(VOLS[id][0]);
+      if (!r) return;
+      var v = Math.max(+r.min || 0, Math.min(+r.max || 100, (parseInt(r.value, 10) || 0) + dir * 10));
+      r.value = v;
+      r.dispatchEvent(new Event('input'));
+      deckToast(VOLS[id][1] + ' ' + v + ' %');
+    }
+    var toastEl = null, toastT = 0;
+    function deckToast(txt) {
+      if (!toastEl) {
+        toastEl = document.createElement('div');
+        toastEl.className = 'dl-deck-toast';
+        toastEl.setAttribute('role', 'status');
+        document.body.appendChild(toastEl);
+      }
+      toastEl.textContent = txt;
+      toastEl.classList.add('on');
+      clearTimeout(toastT);
+      toastT = setTimeout(function() { toastEl.classList.remove('on'); }, 1200);
+    }
     function act(a) {
+      var vm = /^(cv|vv|mv)(Up|Dn)$/.exec(a);
+      if (vm) { volStep(vm[1], vm[2] === 'Up' ? 1 : -1); return; }
       if (a === 'play') {
         if (_sbIsOpen || _spIsOpen) return;
         if (!playing) startExercise(); else stopExercise();
@@ -38779,9 +38828,20 @@ body.tr-on #syncBar { display: none !important; }
         if (b) b.click();
       }
     }
+    // Feste Belegung für das iPhone-Streamdeck (virtuelles MIDI-Gerät „DrumPad Deck“ vom Streamdeck-Helfer
+    // auf Erwins Mac): Noten 100–110, kein Anlernen nötig. Noten ab 111 gehören dem Nonapad-Helfer (YouTube, Beamer, Programme).
+    var DECK = { 100: 'play', 101: 'click', 102: 'easy', 103: 'good', 104: 'hard',
+                 105: 'cvUp', 106: 'cvDn', 107: 'vvUp', 108: 'vvDn', 109: 'mvUp', 110: 'mvDn' };
     function onMsg(ev) {
       var d = ev.data;
       if (!d || d.length < 2) return;
+      if (ev.target && /DrumPad Deck/i.test(ev.target.name || '')) {
+        // Nur Note an, nur der sichtbare Player; kein Fokus nötig, die Deck-Knöpfe sind eindeutig Drumlion
+        if ((d[0] & 0xF0) !== 0x90 || d.length < 3 || !(d[2] > 0) || !DECK[d[1]]) return;
+        if (document.visibilityState !== 'visible') return;
+        act(DECK[d[1]]);
+        return;
+      }
       var s = d[0] & 0xF0, k = null;
       if (s === 0x90 && d.length > 2 && d[2] > 0) k = 'n' + d[1];        // Note an
       else if (s === 0xB0 && d.length > 2 && d[2] > 0) k = 'c' + d[1];   // Controller
