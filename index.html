@@ -2221,6 +2221,9 @@ body.tr-on #syncBar { display: none !important; }
 .mb-rows { display: flex; flex-direction: column; gap: 6px; will-change: transform; }
 .mb-row { display: flex; }
 .mb-row .mb-tile { min-width: 0; }
+.mb-end { flex: none; display: flex; align-items: center; padding-left: 14px; font-weight: 800; font-size: 15px;
+  letter-spacing: 0.12em; color: var(--dl-gold-ink); }
+.mb-row .mb-end { padding: 0 6px 0 12px; }
 @media (prefers-reduced-motion: reduce) { .mb-strip, .mb-rows { transition: none !important; } }
 .sb-camat { width: 5.4em; }
 .sb-vid-mixer { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; font-size: 13px; }
@@ -24989,7 +24992,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261204-153615';
+  var DL_BUILD = '20261207-173413';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -27208,6 +27211,32 @@ body.tr-on #syncBar { display: none !important; }
     finally { GROOVE = keep; }
     if (svg._vb) svg.setAttribute('viewBox', svg._vb);
     if (b.kickHint) _kickHintDraw(svg);
+    if (keep.song && keep.bars && b === keep.bars[keep.bars.length - 1]) _mbFinalBar(svg);
+  }
+  // Song-Ende (Erwin, 07.12.2026: „stelle da das ende immer deutlich dar“): Schlussstrich dünn + dick
+  // am rechten Ende der Notenlinien, wie gedruckt.
+  function _mbFinalBar(svg) {
+    var NS = 'http://www.w3.org/2000/svg', lo = Infinity, hi = -Infinity, x2 = -Infinity;
+    Array.prototype.forEach.call(svg.querySelectorAll('line'), function(l) {
+      var y1 = +l.getAttribute('y1'), y2 = +l.getAttribute('y2'), a = +l.getAttribute('x1'), b = +l.getAttribute('x2');
+      if (y1 !== y2 || Math.abs(b - a) < 100) return;
+      lo = Math.min(lo, y1); hi = Math.max(hi, y1); x2 = Math.max(x2, a, b);
+    });
+    if (!(hi > lo) || !isFinite(x2)) return;
+    var col = getComputedStyle(svg).color || '#000';
+    var thin = document.createElementNS(NS, 'line');
+    thin.setAttribute('x1', x2 - 7); thin.setAttribute('x2', x2 - 7); thin.setAttribute('y1', lo); thin.setAttribute('y2', hi);
+    thin.setAttribute('stroke', 'currentColor'); thin.setAttribute('stroke-width', '1.2'); thin.setAttribute('class', 'mb-fin');
+    var thick = document.createElementNS(NS, 'rect');
+    thick.setAttribute('x', x2 - 4); thick.setAttribute('y', lo - 0.6); thick.setAttribute('width', 4); thick.setAttribute('height', hi - lo + 1.2);
+    thick.setAttribute('fill', 'currentColor'); thick.setAttribute('class', 'mb-fin');
+    svg.appendChild(thin); svg.appendChild(thick);
+  }
+  function _mbEndTag() {
+    var e = document.createElement('div');
+    e.className = 'mb-end';
+    e.textContent = 'END';
+    return e;
   }
   // Bassdrum-Hinweis für Einsteiger (Erwin, 04.12.2026: „mach einfach ne kleine Bassdrum in einer Sprechblase
   // daneben … Nur in den Song-Lektionen ganz am Anfang. danach immer seltener“): an jedem Kick-Notenkopf
@@ -27276,7 +27305,10 @@ body.tr-on #syncBar { display: none !important; }
       strip.appendChild(sp);
       var size = function(t) { t.style.width = Math.round(t._ar * H) + 'px'; t.firstChild.style.height = H + 'px'; };
       bars.forEach(function(b, j) { var t = _mbTile(b, j, false, j === 0); size(t); strip.appendChild(t); M.tiles.push(t); });
-      for (var g = 0, gw = 0; g < bars.length && gw < w; g++) { var gt = _mbTile(bars[g], g, true); size(gt); strip.appendChild(gt); gw += gt._ar * H; }
+      if (G.song) {
+        // Song: läuft genau einmal, also nach dem letzten Takt kein Anfang mehr, sondern END und leeres Papier
+        var et = _mbEndTag(); et.style.height = H + 'px'; et.style.width = w + 'px'; strip.appendChild(et);
+      } else for (var g = 0, gw = 0; g < bars.length && gw < w; g++) { var gt = _mbTile(bars[g], g, true); size(gt); strip.appendChild(gt); gw += gt._ar * H; }
       vw.appendChild(strip);
       var mk = document.createElement('i');
       mk.className = 'mb-mark';
@@ -27300,7 +27332,8 @@ body.tr-on #syncBar { display: none !important; }
         return r;
       };
       for (var f = 0; f < bars.length; f += per) rows.push(addRow(f, false));
-      if (rows.length > 2) addRow(0, true);
+      if (G.song) rows[rows.length - 1].appendChild(_mbEndTag());
+      else if (rows.length > 2) addRow(0, true);
       vw.appendChild(rowsEl);
       M.rows = rows; M.rowsEl = rowsEl;
       // Zwei Zeilen hoch; die Höhe steht erst nach dem Einhängen fest
@@ -27315,13 +27348,21 @@ body.tr-on #syncBar { display: none !important; }
   function _mbCursor(cur) {
     var M = _mb, map = _mbMap(GROOVE), bars = GROOVE.bars;
     if (cur == null || cur < 0 || !map.slots[cur]) {
+      var endHold = GROOVE.song && M.curBar === bars.length - 1;
       if (M.curBar >= 0 && M.tiles[M.curBar]) { M.tiles[M.curBar].classList.remove('cur'); _mbDrawTile(M.tiles[M.curBar].firstChild, bars[M.curBar], null); }
+      // Song zu Ende: Ende stehen lassen (Schlussstrich + END), nicht zum Anfang zurückspringen
+      if (endHold) { M.curBar = -1; M.ended = true; return; }
       M.curBar = -1; M.row = 0;
       if (M.strip) _mbMove(M.strip, 'translateX(0px)', 0);
       if (M.rowsEl) _mbMove(M.rowsEl, 'translateY(0px)', 0);
       return;
     }
     var sl = map.slots[cur], wrap = sl.bar < M.curBar;
+    if (M.ended) {
+      // Song neu gestartet: ohne Rücklauf-Animation an den Anfang
+      M.ended = false; wrap = true;
+      if (M.rowsEl) { _mbMove(M.rowsEl, 'translateY(0px)', 0); M.row = 0; }
+    }
     if (sl.bar !== M.curBar) {
       if (M.curBar >= 0 && M.tiles[M.curBar]) { M.tiles[M.curBar].classList.remove('cur'); _mbDrawTile(M.tiles[M.curBar].firstChild, bars[M.curBar], null); }
       M.curBar = sl.bar;
@@ -29694,8 +29735,18 @@ body.tr-on #syncBar { display: none !important; }
   // Erklärung = LP_EX_INTROS[id], öffnet sich beim ersten Mal vor dem Song. Vorerst nur auf Dev-Geräten.
   var SONG_PATH = [9001, 9002];
   function _songById(id) { for (var i = 0; i < SONG_EX.length; i++) if (SONG_EX[i].id === id) return SONG_EX[i]; return null; }
+  // Nur für komplette Anfänger (Erwin, 07.12.2026: „schon gestartete brauchen die nicht“):
+  // keine Einstufung über Level 1 und vor dem ersten Song noch keine normale Lektion gespielt.
+  // Songs zählen nicht in `total` (_advanceState kehrt vorher zurück), wer mitten im Pfad ist, macht weiter.
+  function _songPathFor() {
+    var pl = _cState.place;
+    if (pl && +pl.L > 1) return false;
+    var k = parseInt(_cState.songPath, 10);
+    if (!(k >= 1) && (_cState.total || 0) > 0) return false;
+    return true;
+  }
   function _songPathLesson() {
-    if (!_devMode || !SONG_EX || !_cState) return null;
+    if (!_devMode || !SONG_EX || !_cState || !_songPathFor()) return null;
     var k = parseInt(_cState.songPath, 10); if (!(k >= 0)) k = 0;
     var ex = k < SONG_PATH.length ? _songById(SONG_PATH[k]) : null;
     if (!ex) return null;
