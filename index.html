@@ -2727,7 +2727,7 @@ body.tr-on #syncBar { display: none !important; }
         <button type="button" id="dgDevGrid">Im Grid-Editor öffnen</button>
         <button type="button" id="dgDevExCopy">Geänderte Übungen kopieren</button>
         <button type="button" id="dgDevMusic" aria-pressed="true">Musik: an</button>
-        <select id="dgDevMusStyle" aria-label="Musikstil (dev)"><option value="">Stil: automatisch</option><option value="pop">Pop</option><option value="rock">Rock</option><option value="funk">Funk</option><option value="electro">Electro</option><option value="soul">Soul</option><option value="ballad">Piano</option><option value="blues">Blues</option></select>
+        <select id="dgDevMusStyle" aria-label="Musikstil (dev)"><option value="">Stil: automatisch</option><option value="pop">Pop</option><option value="rock">Rock</option><option value="funk">Funk</option><option value="electro">Electro</option><option value="soul">Soul</option><option value="ballad">Piano</option><option value="blues">Blues</option><option value="worship">Worship</option></select>
         <span id="dgDevRangeMsg"></span>
       </div>
     </div>
@@ -25024,7 +25024,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261208-111006';
+  var DL_BUILD = '20261208-123907';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -26612,9 +26612,12 @@ body.tr-on #syncBar { display: none !important; }
     electro: { n: 'Electro',    bass: 'synth', stab: 'pluck',  pad: 'saw',   mel: 'lead',  arp: true },
     soul:    { n: 'Soul',       bass: 'sine',  stab: 'organ',  pad: 'organ', mel: 'flute', arp: false },
     ballad:  { n: 'Piano',      bass: 'sine',  stab: 'piano',  pad: 'saw',   mel: 'bell',  arp: true },
-    blues:   { n: 'Blues',      bass: 'pick',  stab: 'organ',  pad: null,    mel: 'lead',  arp: false }
+    blues:   { n: 'Blues',      bass: 'pick',  stab: 'organ',  pad: null,    mel: 'lead',  arp: false },
+    // Worship (Erwin, 08.12.2026: „mach bitte noch Worship mit rein“). Nur Suno-Songs; die Synth-Felder bleiben ungenutzt.
+    worship: { n: 'Worship',    bass: 'sine',  stab: 'piano',  pad: 'saw',   mel: 'bell',  arp: false }
   };
-  var MUS_STYLE_ROT = ['pop', 'rock', 'funk', 'electro', 'soul', 'ballad'], MUS_STYLE_SWING = ['blues', 'soul', 'funk'];
+  // Triolische Stile seit 08.12.2026 auch Rock Shuffle und Piano 12/8 (SUNO_BG_SW); Worship nur gerade
+  var MUS_STYLE_ROT = ['pop', 'rock', 'funk', 'electro', 'soul', 'ballad', 'worship'], MUS_STYLE_SWING = ['blues', 'soul', 'funk', 'rock', 'ballad'];
   var _MUS_STYLE_KEY = 'drumlion_v1_music_style';   // nur DEV: Stil fest wählen (leer = automatisch)
   var _musStyleForce = (function() { try { var s = localStorage.getItem(_MUS_STYLE_KEY) || ''; return MUS_STYLES[s] ? s : ''; } catch (e) {} return ''; })();
   var _musStyle = MUS_STYLES.pop, _musSwing = false, _musMel = null;
@@ -26644,12 +26647,18 @@ body.tr-on #syncBar { display: none !important; }
     funk:    [['funk88', 92], ['funk116', 117], ['funk100', 100]],
     electro: [['electro100', 102], ['electro115', 116], ['electro124', 127], ['electro135', 101], ['electro138', 139]],
     soul:    [['soul76', 75], ['soul90', 98], ['soul104', 104]],
-    ballad:  [['piano64', 65], ['piano72', 71], ['piano80', 66], ['piano92', 68], ['piano110', 109], ['piano90', 116]]
+    ballad:  [['piano64', 65], ['piano72', 71], ['piano80', 66], ['piano92', 68], ['piano110', 109], ['piano90', 116]],
+    // Worship nach Tempo (Erwin, 08.12.2026): langsam Anbetung, mittel Proklamation, schnell Praise; Auswahl = nächstes Tempo
+    worship: [['worship64', 65], ['worship72', 71], ['worship84', 85], ['worship100', 105], ['worship124', 130], ['worship138', 140]]
   };
   var SUNO_BG_SW = {
     blues:   [['blues112', 112], ['blues84', 112], ['blues96', 93], ['blues70', 96], ['blues80', 84]],
-    funk:    [['funksw96', 95]],
-    soul:    [['soulsw84', 85]]
+    // Triolische Songs 08.12.2026 (Erwin: „erstelle die triolischen songs“). Tempo gemessen; Soul Shuffle 66 kam als
+    // schneller Shuffle (132), Piano 12/8 62, Soul/Rock Shuffle 100 mit Triolen-Paar-Raster (Bauskript --grid23).
+    funk:    [['funksw96', 95], ['funksw76', 75], ['funksw108', 107], ['funksw124', 125]],
+    soul:    [['soulsw84', 85], ['soulsw66', 132], ['soulsw100', 66], ['soulsw116', 115]],
+    rock:    [['rocksw80', 115], ['rocksw100', 131], ['rocksw120', 130], ['rocksw136', 136]],
+    ballad:  [['pianosw54', 111], ['pianosw62', 83], ['pianosw72', 99], ['pianosw84', 92]]
   };
   (function() {
     [SUNO_BG, SUNO_BG_SW].forEach(function(M) {
@@ -26658,11 +26667,23 @@ body.tr-on #syncBar { display: none !important; }
   })();
   // Song für Stil + Tempo: zuerst Songs, deren Tempostufen das Tempo abdecken (wie im Bauskript, 60–142),
   // darunter fest je Übung gewählt (gleiche Übung = gleicher Song); sonst der Song mit dem nächsten Tempo.
-  function _sunBgPick(list, T, id, strict) {
+  // near: den Song mit dem nächsten Tempo nehmen statt reihum. Für Worship (Erwin, 08.12.2026: „langsame tempi nur
+  // ruhiger anbetungs songs, mittlere tempi starke proklamations songs und hohe tempi up tempo praise songs“) —
+  // der Charakter hängt dort am Tempo, ein Praise-Song darf nie in eine langsame Übung rutschen.
+  function _sunBgPick(list, T, id, strict, near) {
     if (!list || !list.length) return '';
     var S = T > 0 ? T * (T < 60 ? 2 : T > 145 ? 0.5 : 1) : 0;
     if (!(S > 0)) return list[id % list.length][0];
     var ok = list.filter(function(e) { return S >= Math.max(60, e[1] * 0.7) - 3 && S <= Math.min(142, e[1] * 1.45) + 3; });
+    if (ok.length && near) {
+      // Unter 60 BPM läuft die Musik doppelt so schnell (S = 2T): dann der ruhigste passende Song, sonst bekäme
+      // eine langsame Übung einen Proklamations- oder Praise-Song
+      var nb = ok[0];
+      ok.forEach(function(e) {
+        if (T < 60 ? e[1] < nb[1] : Math.abs(Math.log(e[1] / S)) < Math.abs(Math.log(nb[1] / S))) nb = e;
+      });
+      return nb[0];
+    }
     if (ok.length) return ok[id % ok.length][0];
     if (strict) return '';
     var best = list[0];
@@ -26732,11 +26753,11 @@ body.tr-on #syncBar { display: none !important; }
     if (GROOVE.song) return SUNO_SONGS[GROOVE.song] ? GROOVE.song : '';
     if ((GROOVE.beatsPerBar || 4) !== 4) return '';
     var st = _musStyleFor(GROOVE), id = Math.abs(GROOVE.id | 0);
-    var M = st.sw ? SUNO_BG_SW : SUNO_BG, n = id * 7 + 3, k = _sunBgPick(M[st.k], +T || 0, n, true);
+    var M = st.sw ? SUNO_BG_SW : SUNO_BG, n = id * 7 + 3, k = _sunBgPick(M[st.k], +T || 0, n, true, st.k === 'worship');
     // Deckt der Stil das Tempo nicht ab (z. B. Piano bei 130), einen anderen Stil derselben Art nehmen, der passt;
     // sonst würde die Musik stark beschleunigt und klänge höher (playbackRate verschiebt die Tonhöhe mit).
     if (!k && !_musStyleForce) { var ks = Object.keys(M).filter(function(x) { return x !== st.k; });
-      for (var j = 0; j < ks.length && !k; j++) k = _sunBgPick(M[ks[(id + j) % ks.length]], +T || 0, n, true); }
+      for (var j = 0; j < ks.length && !k; j++) { var kx = ks[(id + j) % ks.length]; k = _sunBgPick(M[kx], +T || 0, n, true, kx === 'worship'); } }
     return k || _sunBgPick(M[st.k], +T || 0, n);
   }
   function _sunStart(key, T) {
