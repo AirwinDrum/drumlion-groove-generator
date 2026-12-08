@@ -25024,7 +25024,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261208-074607';
+  var DL_BUILD = '20261208-111006';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -26636,17 +26636,18 @@ body.tr-on #syncBar { display: none !important; }
   // Blues 4× Shuffle, Soul und Funk je 3 gerade + 1 Shuffle; Pop 100 bleibt als 5. Pop-Song (Erwin, Quiz 07.12.).
   var MUS_BASE = 'https://airwindrum.github.io/drumlion-musik/';
   // Tempo = in song.json gemessen (Suno hält das angefragte Tempo nicht immer ein: „DL Pop 80“ = 127 BPM).
-  // Stand 08.12.2026: alle 28 Songs fertig (+ Pop 100).
+  // Stand 08.12.2026: alle 28 Songs fertig (+ Pop 100), dazu 4 Nachzügler mit besserer Tempoverteilung
+  // (Piano 90 kam mit 116, Piano 110 mit 109, Electro 138 mit 139, Blues 80 mit 84 BPM).
   var SUNO_BG = {
     pop:     [['pop', 100], ['pop80', 127], ['pop112', 113], ['pop128', 131], ['pop92', 97]],
     rock:    [['rock90', 132], ['rock105', 125], ['rock138', 138], ['rock120', 120]],
     funk:    [['funk88', 92], ['funk116', 117], ['funk100', 100]],
-    electro: [['electro100', 102], ['electro115', 116], ['electro124', 127], ['electro135', 101]],
+    electro: [['electro100', 102], ['electro115', 116], ['electro124', 127], ['electro135', 101], ['electro138', 139]],
     soul:    [['soul76', 75], ['soul90', 98], ['soul104', 104]],
-    ballad:  [['piano64', 65], ['piano72', 71], ['piano80', 66], ['piano92', 68]]
+    ballad:  [['piano64', 65], ['piano72', 71], ['piano80', 66], ['piano92', 68], ['piano110', 109], ['piano90', 116]]
   };
   var SUNO_BG_SW = {
-    blues:   [['blues112', 112], ['blues84', 112], ['blues96', 93], ['blues70', 96]],
+    blues:   [['blues112', 112], ['blues84', 112], ['blues96', 93], ['blues70', 96], ['blues80', 84]],
     funk:    [['funksw96', 95]],
     soul:    [['soulsw84', 85]]
   };
@@ -27122,6 +27123,22 @@ body.tr-on #syncBar { display: none !important; }
   // ls=8:  Abstand zwischen Notenlinien
   // Linie N: y = sY + N * ls
   // ============================================================
+  // Hals-Andockung nach echter Notenschrift (Erwin, 08.12.2026: „die Notenhälse schliessen sich nicht nahtlos an
+  // die notenköpfe. Kuck dir doch mal echte noten an“). Vorbild Bravura/SMuFL: Hals nach oben mit der rechten
+  // Außenkante bündig an der rechten Kopfkante, Hals nach unten links bündig; der Hals reicht ein Stück in den Kopf.
+  // Ovaler Kopf (rx 5, ry 3,5, −15°): rechte Kante bei +4,91 → Halsmitte 4,3 (Halsstärke 1,2, Außenkante 4,9).
+  var STX = 4.3;
+  // Wie weit der Hals vor der Kopfmitte endet (in Einheiten, ls = 8): Oval 0,4 (dort ist der Kopf noch 4,9 breit),
+  // Kreuz 2,75 (genau im oberen rechten Arm, siehe drawNoteHead), Kreis/Ride-Oval am Rand, Rest in der Mitte.
+  function stemAttach(n) {
+    var hd = n.head || 'oval';
+    if (n.inst === 'ride' && hd === 'x') hd = 'ovalX';
+    if (hd === 'x') return 2.75;
+    if (hd === 'circledX') return 2.55;
+    if (hd === 'ovalX') return 2.29;
+    if (hd === 'oval' || hd === 'half') return 0.4;
+    return 0;
+  }
   function drawLedgerLines(noteLine, x, color, opacity) {
     var h = '';
     var ls = 8, sY = 40;
@@ -27144,17 +27161,26 @@ body.tr-on #syncBar { display: none !important; }
     return h;
   }
 
-  function drawNoteHead(n, x, y, color, opacity) {
+  // side: Halsseite (1 = Hals rechts/nach oben, Standard; −1 = Hals links/nach unten), rückt schmale Köpfe an den Hals
+  function drawNoteHead(n, x, y, color, opacity, side) {
     var h = '';
     var head = n.head || 'oval';
     // Ride immer als × im Oval wie im Video-Modus (Erwin, 12.11.2026); die Übungsdaten tragen dort oft 'x'
     if (n.inst === 'ride' && head === 'x') head = 'ovalX';
     if (head === 'x') {
-      // × Kreuz (Hi-Hat, Cross Stick, Hi-Hat Pedal, China)
-      // Runde Enden (Erwin, 07.12.2026: „die ganzen kanten … laufen überhaupt nicht schön zusammen“):
-      // die rechten Spitzen reichen genau an den Hals (x+5), nichts steht eckig über.
-      h += '<path d="M'+(x-4)+' '+(y-4)+'L'+(x+4)+' '+(y+4)+'M'+(x+4)+' '+(y-4)+'L'+(x-4)+' '+(y+4)+
-           '" stroke="'+color+'" stroke-width="2" stroke-linecap="round" fill="none" opacity="'+opacity+'"/>';
+      // × Kreuz (Hi-Hat, Cross Stick, Hi-Hat Pedal, China). Neu 08.12.2026 nach echter Notenschrift: zwei Balken als
+      // Fläche, an einem Quadrat (±3,6) gerade abgeschnitten. Quadratisch wie vorher (Erwin: „nicht stauchen, lass die
+      // proportionen wie vorher“), aber so groß, dass es im Zwischenraum bleibt (vorher ragten die runden Enden
+      // 1 Einheit über die Linie). Wie im Notensatz üblich sitzt der schmalere Kopf bündig am Hals: um 1,3 zur
+      // Halsseite gerückt, so endet der Arm genau an der Hals-Außenkante (4,9) und läuft nahtlos in den Hals.
+      var xw = 3.6, xh = 3.6;
+      x += (side === -1 ? -1 : 1) * (4.9 - xw);
+      var ey = 0.65 * Math.sqrt(1 + (xh / xw) * (xh / xw)), ex = ey * xw / xh;  // Balkenstärke 1,3
+      var P = function(a) { return a.map(function(q) { return (x + q[0]).toFixed(2) + ',' + (y + q[1]).toFixed(2); }).join(' '); };
+      h += '<polygon points="' + P([[-xw, -xh], [-xw + ex, -xh], [xw, xh - ey], [xw, xh], [xw - ex, xh], [-xw, -xh + ey]]) +
+           '" fill="' + color + '" opacity="' + opacity + '"/>';
+      h += '<polygon points="' + P([[xw, -xh], [xw, -xh + ey], [-xw + ex, xh], [-xw, xh], [-xw, xh - ey], [xw - ex, -xh]]) +
+           '" fill="' + color + '" opacity="' + opacity + '"/>';
     } else if (head === 'circledX') {
       // ⊗ Kreis mit × (Crash 1, Crash 2)
       h += '<circle cx="'+x+'" cy="'+y+'" r="5" fill="none" stroke="'+color+
@@ -27815,7 +27841,7 @@ body.tr-on #syncBar { display: none !important; }
       }
       // Hälse nach unten sitzen links am Notenkopf, nach oben rechts. Der Balken
       // muss derselben Seite folgen, sonst hängt er 10px neben den Hälsen.
-      function stemX(slot, up) { return sX + 16 + slot * bs + (up ? 5 : -5); }
+      function stemX(slot, up) { return sX + 16 + slot * bs + (up ? STX : -STX); }
       function voiceBeam(a, b2, level, up) {
         var x1 = stemX(a, up), x2 = stemX(b2, up);
         var y  = up ? (BT + level * BSP) : (SB - level * BSP);
@@ -27831,7 +27857,7 @@ body.tr-on #syncBar { display: none !important; }
           var nb = (q <= 3) ? 1 : (q <= 7 ? 2 : 3), run = [];
           var flush = function() {
             if (run.length > 1) {
-              var x1 = slotX(run[0]) + 5, x2 = slotX(run[run.length-1]) + 5;
+              var x1 = slotX(run[0]) + STX, x2 = slotX(run[run.length-1]) + STX;
               for (var k = 0; k < nb; k++)
                 h += '<rect x="'+(x1-SW)+'" y="'+(BT + k * BSP)+'" width="'+(x2-x1+2*SW)+'" height="'+BH+
                      '" fill="'+W+'" opacity="'+op+'"/>';
@@ -27905,7 +27931,7 @@ body.tr-on #syncBar { display: none !important; }
       } else if (nq === 8) {
         [[0,1],[2,3],[4,5],[6,7]].forEach(function(g) {
           if (beamable(g[0]) && beamable(g[1])) {
-            var x1 = sX+16+g[0]*bs+5, x2 = sX+16+g[1]*bs+5;
+            var x1 = sX+16+g[0]*bs+STX, x2 = sX+16+g[1]*bs+STX;
             h += '<rect x="'+(x1-SW)+'" y="'+BT+'" width="'+(x2-x1+2*SW)+'" height="'+BH+
                  '" fill="'+W+'" opacity="'+op+'"/>';
           }
@@ -27918,12 +27944,12 @@ body.tr-on #syncBar { display: none !important; }
         // so bekommt "Achtel + zwei 16tel" den korrekten abgesetzten Nebenbalken.
         var BT2 = BT + BSP;
         var beamRect = function(a, b, y) {
-          var x1 = sX+16+a*bs+5, x2 = sX+16+b*bs+5;
+          var x1 = sX+16+a*bs+STX, x2 = sX+16+b*bs+STX;
           h += '<rect x="'+(x1-SW)+'" y="'+y+'" width="'+(x2-x1+2*SW)+'" height="'+BH+
                '" fill="'+W+'" opacity="'+op+'"/>';
         };
         var stubRect = function(at, toLeft, y) {
-          var x1 = sX+16+at*bs+5;
+          var x1 = sX+16+at*bs+STX;
           var w  = bs * 0.45;
           h += '<rect x="'+(toLeft ? x1-w : x1-SW)+'" y="'+y+'" width="'+(w+SW)+'" height="'+BH+
                '" fill="'+W+'" opacity="'+op+'"/>';
@@ -27975,7 +28001,7 @@ body.tr-on #syncBar { display: none !important; }
           // Klammer auf dieser Höhe liefe durch die Akzentzeichen (sY-31).
           var tupNum = function(g0) {
             upTupNum = true;
-            var gx1 = sX+16+g0*bs+5, gx2 = sX+16+(g0+gsz-1)*bs+5;
+            var gx1 = sX+16+g0*bs+STX, gx2 = sX+16+(g0+gsz-1)*bs+STX;
             h += '<text x="'+((gx1+gx2)/2)+'" y="'+(BT-3)+'" text-anchor="middle" fill="'+W+
                  '" font-size="9" font-style="italic" font-family="DM Sans,system-ui,sans-serif" opacity="'+(op*0.8)+'">'+gsz+'</text>';
           };
@@ -27987,7 +28013,7 @@ body.tr-on #syncBar { display: none !important; }
             if (inGrp.length === 1 && showTuplet && GROOVE.cat === 'notes') tupNum(g0);
             if (inGrp.length < 2) continue;
             var rs = inGrp[0], re = inGrp[inGrp.length - 1];
-            var x1 = sX+16+rs*bs+5, x2 = sX+16+re*bs+5;
+            var x1 = sX+16+rs*bs+STX, x2 = sX+16+re*bs+STX;
             h += '<rect x="'+(x1-SW)+'" y="'+BT+'" width="'+(x2-x1+2*SW)+'" height="'+BH+
                  '" fill="'+W+'" opacity="'+op+'"/>';
             if (dbl && inGrp.some(function(i){ return slotSpan(i) > 1; })) {
@@ -27997,7 +28023,7 @@ body.tr-on #syncBar { display: none !important; }
                 var _sj = _si;
                 while (_sj + 1 < _short.length && _short[_sj + 1] === _short[_sj] + 1) _sj++;
                 if (_sj > _si) {
-                  var _sx1 = sX+16+_short[_si]*bs+5, _sx2 = sX+16+_short[_sj]*bs+5;
+                  var _sx1 = sX+16+_short[_si]*bs+STX, _sx2 = sX+16+_short[_sj]*bs+STX;
                   h += '<rect x="'+(_sx1-SW)+'" y="'+(BT+BSP)+'" width="'+(_sx2-_sx1+2*SW)+'" height="'+BH+
                        '" fill="'+W+'" opacity="'+op+'"/>';
                 }
@@ -28024,7 +28050,7 @@ body.tr-on #syncBar { display: none !important; }
             if (!hasNote && runStart !== -1) {
               var runEnd = gi - 1;
               if (runEnd > runStart) {
-                var x1 = sX+16+runStart*bs+5, x2 = sX+16+runEnd*bs+5;
+                var x1 = sX+16+runStart*bs+STX, x2 = sX+16+runEnd*bs+STX;
                 h += '<rect x="'+(x1-SW)+'" y="'+BT+'" width="'+(x2-x1+2*SW)+'" height="'+BH+
                      '" fill="'+W+'" opacity="'+op+'"/>';
                 if (dbl) {
@@ -28051,7 +28077,7 @@ body.tr-on #syncBar { display: none !important; }
         // Fallback: groups of 2, 1 beam
         for (var gi = 0; gi < n-1; gi += 2) {
           if (beamable(gi) && beamable(gi+1)) {
-            var x1 = sX+16+gi*bs+5, x2 = sX+16+(gi+1)*bs+5;
+            var x1 = sX+16+gi*bs+STX, x2 = sX+16+(gi+1)*bs+STX;
             h += '<rect x="'+(x1-SW)+'" y="'+BT+'" width="'+(x2-x1+2*SW)+'" height="'+BH+
                  '" fill="'+W+'" opacity="'+op+'"/>';
           }
@@ -28114,7 +28140,7 @@ body.tr-on #syncBar { display: none !important; }
         sortedBn.forEach(function(n) { h += drawLedgerLines(n.line, x, nc, op); });
         sortedBn.forEach(function(n, ci) {
           var y = sY + n.line * ls;
-          h += (isA ? '<g data-hit="1">' : '') + drawNoteHead(n, x + offArr[ci], y, nc, op) + (isA ? '</g>' : '');
+          h += (isA ? '<g data-hit="1">' : '') + drawNoteHead(n, x + offArr[ci], y, nc, op, hasV2 && n.voice === 2 ? -1 : 1) + (isA ? '</g>' : '');
           if (_hits) _hits.push({ x: x + offArr[ci], y: y, inst: n.inst });
           // Handsatz direkt am Notenkopf (Erwin, 10.09.2026).
           // Nur bei Unabhängigkeit: dort steht die Gliedmaße pro Instrument
@@ -28144,7 +28170,7 @@ body.tr-on #syncBar { display: none !important; }
         sortedBn.forEach(function(n, ci) {
           var dm = DRUM_MAP[n.inst];
           if (dm && dm.articulation) {
-            var ax = x + 5; // Notenhals-Position (stem)
+            var ax = x + STX; // Notenhals-Position (stem)
             var ay = sY - 31; // über dem Balken (Balken bei sY-18)
             if (dm.articulation === 'o') {
               // Kreisrunder Hintergrund-Knockout (keine Ecken)
@@ -28335,9 +28361,11 @@ body.tr-on #syncBar { display: none !important; }
             var lines = g.map(function(nn){ return nn.line; });
             var anchor = up ? Math.max.apply(null, lines) : Math.min.apply(null, lines);
             var y0 = sY + anchor * ls;
-            if (g.every(function(nn) { return nn.line !== anchor || ((nn.head || 'oval') === 'x' && nn.inst !== 'ride'); })) y0 += up ? -4 : 4;
-            var y1 = up ? (sY - 18) : SB;
-            var sx = x + (up ? 5 : -5);
+            // Hals endet im Kopf (stemAttach); bei mehreren Köpfen auf der Linie zählt der, der am tiefsten braucht
+            var _att = Math.min.apply(null, g.filter(function(nn) { return nn.line === anchor; }).map(stemAttach));
+            y0 += up ? -_att : _att;
+            var y1 = up ? (sY - 19) : SB + 1;   // 1 Einheit in den Balken, sonst Fuge (08.12.2026)
+            var sx = x + (up ? STX : -STX);
             h += '<line x1="'+sx+'" y1="'+y0+'" x2="'+sx+'" y2="'+y1+
                  '" data-hit="1" stroke="'+nc+'" stroke-width="1.2" opacity="'+op+'"/>';
             // Fähnchen, wenn die Note keinen Balken bekommen hat
@@ -28354,10 +28382,12 @@ body.tr-on #syncBar { display: none !important; }
         if (!hasV2 && !isHalfRest && bn.length > 0 && !bn.some(function(n){ return n.head === 'whole'; })) {
           var maxLine = Math.max.apply(null, bn.map(function(n) { return n.line; }));
           var stemBot = sY + maxLine * ls;
-          // Unterste Note ein Kreuz: Hals beginnt an der oberen rechten Spitze statt in der Mitte (07.12.2026)
-          if (bn.every(function(n) { return n.line !== maxLine || ((n.head || 'oval') === 'x' && n.inst !== 'ride'); })) stemBot -= 4;
-          var stemTop = sY - 18;
-          h += '<line x1="'+(x+5)+'" y1="'+stemBot+'" x2="'+(x+5)+'" y2="'+stemTop+
+          // Hals endet im untersten Kopf (stemAttach, 08.12.2026): Oval knapp über der Mitte, Kreuz im oberen rechten Arm
+          stemBot -= Math.min.apply(null, bn.filter(function(n) { return n.line === maxLine; }).map(stemAttach));
+          // Hals reicht 1 Einheit in den Balken (Balken sY−20,5 bis sY−18): Stößt er nur an, bleibt beim Kantenglätten
+          // eine feine graue Fuge zwischen Hals und Balken (Erwin, 08.12.2026: „die kanten sind immernoch da“).
+          var stemTop = sY - 19;
+          h += '<line x1="'+(x+STX)+'" y1="'+stemBot+'" x2="'+(x+STX)+'" y2="'+stemTop+
                '" data-hit="1" stroke="'+nc+'" stroke-width="1.2" opacity="'+op+'"/>';
           // Fähnchen für einzelne Noten ohne Balken-Partner — Bravura-Glyphs
           // Ein Viertel-Nachbar ist kein Balken-Partner: er bekommt selbst keinen
@@ -28375,13 +28405,13 @@ body.tr-on #syncBar { display: none !important; }
                 // Viertel (1 Slot je Zählzeit) haben kein Fähnchen — vorher bekamen die Viertel-
                 // Takte der Zweitakt-Kombis Achtelfähnchen (Erwin, 02.11.2026, Combo 103)
                 if (!beamedSlots[bi] && gridAt[bi].q > 1)
-                  h += bravuraGlyph(gridAt[bi].q <= 3 ? 'flag8thUp' : 'flag16thUp', x + 5, stemTop, nc, op);
+                  h += bravuraGlyph(gridAt[bi].q <= 3 ? 'flag8thUp' : 'flag16thUp', x + STX, stemTop, nc, op);
               } else if (nq === 8) {
                 // Achtel: Paar-Check (2er-Gruppen)
                 var pairIdx = Math.floor(bi / 2) * 2;
                 var partner = (bi % 2 === 0) ? pairIdx + 1 : pairIdx;
                 if (!beamPartner(partner)) {
-                  h += bravuraGlyph('flag8thUp', x + 5, stemTop, nc, op);
+                  h += bravuraGlyph('flag8thUp', x + STX, stemTop, nc, op);
                 }
               } else if (nq === 16) {
                 // Sechzehntel: die Balkenbildung oben hat vermerkt, welche Slots
@@ -28389,7 +28419,7 @@ body.tr-on #syncBar { display: none !important; }
                 // Achtelwerte bekommen das einfache, 16tel das doppelte.
                 if (!beamedSlots[bi]) {
                   var isEighthNote = bn.some(function(nn){ return nn.eighth; });
-                  h += bravuraGlyph(isEighthNote ? 'flag8thUp' : 'flag16thUp', x + 5, stemTop, nc, op);
+                  h += bravuraGlyph(isEighthNote ? 'flag8thUp' : 'flag16thUp', x + STX, stemTop, nc, op);
                 }
               } else if (nq === 12 || nq === 20 || nq === 24 || nq === 28 || nq === 32) {
                 // Tuolen/32tel: Fähnchen wenn kein direkter Nachbar in der Gruppe
@@ -28405,7 +28435,7 @@ body.tr-on #syncBar { display: none !important; }
                   }
                 }
                 if (!hasL && !hasR) {
-                  h += bravuraGlyph(nq === 12 ? 'flag8thUp' : 'flag16thUp', x + 5, stemTop, nc, op);
+                  h += bravuraGlyph(nq === 12 ? 'flag8thUp' : 'flag16thUp', x + STX, stemTop, nc, op);
                 }
               }
             }
@@ -29368,7 +29398,9 @@ body.tr-on #syncBar { display: none !important; }
         }
         return;
       }
-      if (mb) return;   // Stücke: nur Suno, kein Synthesizer
+      // Nur noch Suno-Musik (Erwin, 08.12.2026: „wir haben gesagt nurnoch Suno Stücke“): ohne passenden Suno-Song
+      // (z. B. 3/4, 6/8) bleibt die Begleitmusik still, der Synthesizer unten spielt nicht mehr.
+      return;
       if (bt === b0) {
         u = 0; for (k = b0; k < bEnd; k++) u += slotMul(k);
         _musPad(realBar, when, u * tk);
