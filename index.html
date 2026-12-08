@@ -4172,10 +4172,13 @@ body.tr-on #syncBar { display: none !important; }
     _ensureProgressFloor();
     return _masteredRaw();
   }
+  // Gespielte Lese-Quiz-Lektionen zählen je wie eine erreichte Stufe (Erwin, 07.12.2026: „in den fortschritt“)
+  function _quizSteps(p) { var q = parseInt(p && p.qz, 10); return (q > 0 && q < 100000) ? q : 0; }
   function _masteredRaw() {
     if (_masteredCache != null) return _masteredCache;
     var n = 0, seen = {};
     if (_cState) {
+      n += _quizSteps(_cState);
       (_cState.completed || []).forEach(function(id) {
         if (seen[id]) return;
         seen[id] = 1; n += _exStepsById(id);
@@ -4608,7 +4611,7 @@ body.tr-on #syncBar { display: none !important; }
     var b = document.getElementById('dgJoker');
     if (b) {
       var n = _achSkips();
-      var show = n > 0 && !playing && phase !== 'done' && !_freeMode && !_rampMode && !_gateBlocked && !!_shownLesson;
+      var show = n > 0 && !playing && phase !== 'done' && !_freeMode && !_rampMode && !_gateBlocked && !!_shownLesson && !_shownLesson.quiz;
       b.hidden = !show;
       if (show) b.textContent = '⏭ ' + _t('Skip this one') + ' · ' + n;
     }
@@ -24706,7 +24709,7 @@ body.tr-on #syncBar { display: none !important; }
   // Gemeisterte Stufen eines Stands wie `_masteredRaw`, aber für einen
   // beliebigen Stand; `oldRec[id]` zählt eine Übung im alten Raster.
   function _masteredOf(p, oldRec) {
-    var n = 0, seen = {};
+    var n = _quizSteps(p), seen = {};
     function stepsOf(id) {
       if (!_exStepsById(id)) return 0;
       return (oldRec && oldRec[id]) ? _oldRangeSteps(oldRec[id]) : _exStepsById(id);
@@ -25021,7 +25024,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261207-183653';
+  var DL_BUILD = '20261208-062117';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -25664,10 +25667,10 @@ body.tr-on #syncBar { display: none !important; }
                        sphm: bpmToSphm(bpm, ex),
                        entry: entry, cat: cat };
         if (entry.id === lastId) { if (!fallback) fallback = lesson; continue; }
-        return lesson;
+        return _cqWrap(lesson);
       }
     }
-    return fallback;
+    return _cqWrap(fallback);
   }
 
   // Lektion abschließen: State vorwärts
@@ -25688,6 +25691,18 @@ body.tr-on #syncBar { display: none !important; }
     if (!lesson) return;
     // Song-Pfad: einfach zum nächsten Schritt, keine Tempostufen, keine Rotation
     if (lesson.song) { _cState.songPath = lesson.song; _saveState(); return; }
+    // Lese-Quiz als Lektion: zählt als Lektion, Note Reading ist für diese Runde dran gewesen, keine Tempostufe
+    if (lesson.quiz) {
+      if (typeof _cqState !== 'undefined' && _cqState) { _cqState.qAt = _cqState.n; _cqSave(); }
+      _unparkDue();
+      _rotateOn('notes');
+      _cState.qz = _quizSteps(_cState) + 1;
+      _masteredInvalidate();
+      _cState.total++;
+      _cState.chapterLessons = (_cState.chapterLessons || 0) + 1;
+      _saveState();
+      return;
+    }
     var cat = lesson.cat;
     var cs  = _cState.cats[cat];
     var entry = cs.active.find(function(e){ return e.id === lesson.entry.id; });
@@ -25834,6 +25849,7 @@ body.tr-on #syncBar { display: none !important; }
     // Auch beim Laden prüfen — sonst kämen geparkte Übungen nach einem
     // Level-Aufstieg erst mit der übernächsten Lektion zurück.
     _unparkDue();
+    if (_cqInline) _cqInline.close('abort');
     var lesson = _peekLesson();
     if (!lesson) return;
     // Merken, was der Spieler sieht — `_advanceState()` schaltet genau das fort.
@@ -25849,6 +25865,7 @@ body.tr-on #syncBar { display: none !important; }
     updateBpm();
     _showCompletedBanner(lesson.ex.id);
     _achUi();
+    if (lesson.quiz) { _cqLessonStart(); return; }
     if (!autoStart) _lpIntroCheck(lesson);
     if (autoStart) setTimeout(startExercise, 80);
   }
@@ -26608,9 +26625,49 @@ body.tr-on #syncBar { display: none !important; }
   // Bassspur (b<MIDI>.mp3). Welcher Ton dran ist, steht je Takt in song.json (aus Sunos Basslinie gemessen).
   // Langsame Übungen (< 60 BPM) spielen die Musik doppelt so schnell, schnelle (> 145) halb so schnell.
   // Die Abweichung zur nächsten Tempostufe gleicht playbackRate aus (verschiebt alles gemeinsam um höchstens ~½ Halbton).
-  // Bau-Skript: Drumlion/Suno-Begleitmusik/build_song.py. Vorerst nur Stil Pop, nur 4/4 ohne Shuffle, nur Dev.
+  // Bau-Skript: Drumlion/Suno-Begleitmusik/build_song.py (Pop 100) bzw. build_bg_song.py (Stil-Songs). Nur 4/4, nur Dev.
   // Schlüssel = Stil (Begleitmusik) oder `song` einer Song-Lektion (SONG_EX, 04.12.2026)
   var SUNO_SONGS = { pop: 'mus/pop100/', song1a: 'mus/song1a/', song2a: 'mus/song2a/', song2b: 'mus/song2b/' };
+  // Begleitmusik je Stil (Erwin, 07.12.2026: „erstelle jetzt zu jedem stil den wir hatten 4 Songs für den player“).
+  // Die Dateien liegen im eigenen Repo drumlion-musik (GitHub Pages, gleiche Adresse wie der Player), damit das
+  // Player-Repo klein bleibt. Ein Umzug zu einem Speicherdienst = nur MUS_BASE ändern.
+  // Eintrag: [Ordner, Song-Tempo]. Jeder Song hat Tempostufen nur von 0,7× bis 1,45× seines Tempos (Bauskript
+  // Suno-Begleitmusik/build_bg_song.py); der Player nimmt je Übung einen Song, der das Tempo abdeckt.
+  // Blues 4× Shuffle, Soul und Funk je 3 gerade + 1 Shuffle; Pop 100 bleibt als 5. Pop-Song (Erwin, Quiz 07.12.).
+  var MUS_BASE = 'https://airwindrum.github.io/drumlion-musik/';
+  // Tempo = in song.json gemessen (Suno hält das angefragte Tempo nicht immer ein: „DL Pop 80“ = 127 BPM).
+  // Stand 08.12.2026: 11 von 28 Songs fertig; fehlende Stile spielen weiter die Synth-Begleitung.
+  // Noch offen: pop92, rock120, funk100 (Raster doppelt, 200 BPM, neu bauen), electro*, soul104, piano*, blues70/84/96, funksw96, soulsw84.
+  var SUNO_BG = {
+    pop:     [['pop', 100], ['pop80', 127], ['pop112', 113], ['pop128', 131]],
+    rock:    [['rock90', 132], ['rock105', 125], ['rock138', 138]],
+    funk:    [['funk88', 92], ['funk116', 117]],
+    electro: [],
+    soul:    [['soul76', 75], ['soul90', 98]],
+    ballad:  []
+  };
+  var SUNO_BG_SW = {
+    blues:   [['blues112', 112]],
+    funk:    [],
+    soul:    []
+  };
+  (function() {
+    [SUNO_BG, SUNO_BG_SW].forEach(function(M) {
+      Object.keys(M).forEach(function(k) { M[k].forEach(function(e) { if (!SUNO_SONGS[e[0]]) SUNO_SONGS[e[0]] = MUS_BASE + e[0] + '/'; }); });
+    });
+  })();
+  // Song für Stil + Tempo: zuerst Songs, deren Tempostufen das Tempo abdecken (wie im Bauskript, 60–142),
+  // darunter fest je Übung gewählt (gleiche Übung = gleicher Song); sonst der Song mit dem nächsten Tempo.
+  function _sunBgPick(list, T, id) {
+    if (!list || !list.length) return '';
+    var S = T > 0 ? T * (T < 60 ? 2 : T > 145 ? 0.5 : 1) : 0;
+    if (!(S > 0)) return list[id % list.length][0];
+    var ok = list.filter(function(e) { return S >= Math.max(60, e[1] * 0.7) - 3 && S <= Math.min(142, e[1] * 1.45) + 3; });
+    if (ok.length) return ok[id % ok.length][0];
+    var best = list[0];
+    list.forEach(function(e) { if (Math.abs(Math.log(e[1] / S)) < Math.abs(Math.log(best[1] / S))) best = e; });
+    return best[0];
+  }
   var _sunJs = {}, _sunBuf = {}, _sunReq = {};
   var _sun = null;            // aktiver Song der laufenden Übung: { dir, js, P, r, mult, harm, bass:{} }
   var _sunSrc = [];           // geplante Quellen (zum Stoppen)
@@ -26669,11 +26726,12 @@ body.tr-on #syncBar { display: none !important; }
     js.tempi.forEach(function(p) { if (Math.abs(Math.log(p / S)) < Math.abs(Math.log(best / S))) best = p; });
     return best;
   }
-  function _sunKey() {
+  function _sunKey(T) {
     if (!GROOVE || !_musWanted()) return '';
     if (GROOVE.song) return SUNO_SONGS[GROOVE.song] ? GROOVE.song : '';
-    var st = _musStyleFor(GROOVE);
-    return (SUNO_SONGS[st.k] && !st.sw && (GROOVE.beatsPerBar || 4) === 4) ? st.k : '';
+    if ((GROOVE.beatsPerBar || 4) !== 4) return '';
+    var st = _musStyleFor(GROOVE), id = Math.abs(GROOVE.id | 0);
+    return _sunBgPick((st.sw ? SUNO_BG_SW : SUNO_BG)[st.k], +T || 0, (id * 7 + 3));
   }
   function _sunStart(key, T) {
     _sun = null;
@@ -26701,7 +26759,7 @@ body.tr-on #syncBar { display: none !important; }
   }
   function _sunPickup(T, t0) {
     _sunPreStop();
-    var key = _sunKey(); if (!key || !aCtx || !(T > 0)) return;
+    var key = _sunKey(T); if (!key || !aCtx || !(T > 0)) return;
     var dir = SUNO_SONGS[key], tok = {}; _sunPreTok = tok;
     _sunJson(dir, function(js) {
       if (_sunPreTok !== tok) return;
@@ -26837,7 +26895,7 @@ body.tr-on #syncBar { display: none !important; }
     _musBus.gain.value = _musGain();
     _musBus.connect(_aOut());
     // Suno-Song, wenn es für den Stil einen gibt (nur 4/4 ohne Shuffle)
-    var _sk = _sunKey(); if (_sk) _sunStart(_sk, +T || 0);
+    var _sk = _sunKey(T); if (_sk) _sunStart(_sk, +T || 0);
   }
   function _musStop() {
     _sunStop();
@@ -27088,16 +27146,16 @@ body.tr-on #syncBar { display: none !important; }
     if (n.inst === 'ride' && head === 'x') head = 'ovalX';
     if (head === 'x') {
       // × Kreuz (Hi-Hat, Cross Stick, Hi-Hat Pedal, China)
-      h += '<line x1="'+(x-4)+'" y1="'+(y-4)+'" x2="'+(x+4)+'" y2="'+(y+4)+
-           '" stroke="'+color+'" stroke-width="2" opacity="'+opacity+'"/>';
-      h += '<line x1="'+(x+4)+'" y1="'+(y-4)+'" x2="'+(x-4)+'" y2="'+(y+4)+
-           '" stroke="'+color+'" stroke-width="2" opacity="'+opacity+'"/>';
+      // Runde Enden (Erwin, 07.12.2026: „die ganzen kanten … laufen überhaupt nicht schön zusammen“):
+      // die rechten Spitzen reichen genau an den Hals (x+5), nichts steht eckig über.
+      h += '<path d="M'+(x-4)+' '+(y-4)+'L'+(x+4)+' '+(y+4)+'M'+(x+4)+' '+(y-4)+'L'+(x-4)+' '+(y+4)+
+           '" stroke="'+color+'" stroke-width="2" stroke-linecap="round" fill="none" opacity="'+opacity+'"/>';
     } else if (head === 'circledX') {
       // ⊗ Kreis mit × (Crash 1, Crash 2)
       h += '<circle cx="'+x+'" cy="'+y+'" r="5" fill="none" stroke="'+color+
            '" stroke-width="1.4" opacity="'+opacity+'"/>';
       h += '<line x1="'+(x-3.5)+'" y1="'+(y-3.5)+'" x2="'+(x+3.5)+'" y2="'+(y+3.5)+
-           '" stroke="'+color+'" stroke-width="1.4" opacity="'+opacity+'"/>';
+           '" stroke="'+color+'" stroke-width="1.4" stroke-linecap="round" opacity="'+opacity+'"/>';
       h += '<line x1="'+(x+3.5)+'" y1="'+(y-3.5)+'" x2="'+(x-3.5)+'" y2="'+(y+3.5)+
            '" stroke="'+color+'" stroke-width="1.4" opacity="'+opacity+'"/>';
     } else if (head === 'ovalX') {
@@ -27256,10 +27314,10 @@ body.tr-on #syncBar { display: none !important; }
     if (!(hi > lo) || !isFinite(x2)) return;
     var col = getComputedStyle(svg).color || '#000';
     var thin = document.createElementNS(NS, 'line');
-    thin.setAttribute('x1', x2 - 7); thin.setAttribute('x2', x2 - 7); thin.setAttribute('y1', lo); thin.setAttribute('y2', hi);
+    thin.setAttribute('x1', x2 - 7); thin.setAttribute('x2', x2 - 7); thin.setAttribute('y1', lo - 0.35); thin.setAttribute('y2', hi + 0.35);
     thin.setAttribute('stroke', 'currentColor'); thin.setAttribute('stroke-width', '1.2'); thin.setAttribute('class', 'mb-fin');
     var thick = document.createElementNS(NS, 'rect');
-    thick.setAttribute('x', x2 - 4); thick.setAttribute('y', lo - 0.6); thick.setAttribute('width', 4); thick.setAttribute('height', hi - lo + 1.2);
+    thick.setAttribute('x', x2 - 4); thick.setAttribute('y', lo - 0.35); thick.setAttribute('width', 4); thick.setAttribute('height', hi - lo + 0.7);
     thick.setAttribute('fill', 'currentColor'); thick.setAttribute('class', 'mb-fin');
     svg.appendChild(thin); svg.appendChild(thick);
   }
@@ -28272,6 +28330,7 @@ body.tr-on #syncBar { display: none !important; }
             var lines = g.map(function(nn){ return nn.line; });
             var anchor = up ? Math.max.apply(null, lines) : Math.min.apply(null, lines);
             var y0 = sY + anchor * ls;
+            if (g.every(function(nn) { return nn.line !== anchor || ((nn.head || 'oval') === 'x' && nn.inst !== 'ride'); })) y0 += up ? -4 : 4;
             var y1 = up ? (sY - 18) : SB;
             var sx = x + (up ? 5 : -5);
             h += '<line x1="'+sx+'" y1="'+y0+'" x2="'+sx+'" y2="'+y1+
@@ -28290,6 +28349,8 @@ body.tr-on #syncBar { display: none !important; }
         if (!hasV2 && !isHalfRest && bn.length > 0 && !bn.some(function(n){ return n.head === 'whole'; })) {
           var maxLine = Math.max.apply(null, bn.map(function(n) { return n.line; }));
           var stemBot = sY + maxLine * ls;
+          // Unterste Note ein Kreuz: Hals beginnt an der oberen rechten Spitze statt in der Mitte (07.12.2026)
+          if (bn.every(function(n) { return n.line !== maxLine || ((n.head || 'oval') === 'x' && n.inst !== 'ride'); })) stemBot -= 4;
           var stemTop = sY - 18;
           h += '<line x1="'+(x+5)+'" y1="'+stemBot+'" x2="'+(x+5)+'" y2="'+stemTop+
                '" data-hit="1" stroke="'+nc+'" stroke-width="1.2" opacity="'+op+'"/>';
@@ -28389,21 +28450,21 @@ body.tr-on #syncBar { display: none !important; }
 
       _drawSig(sX1 - 10);
       // Repeat sign left
-      h += '<line x1="'+(sX1-10)+'" y1="'+sY+'" x2="'+(sX1-10)+'" y2="'+(sY+4*ls)+
+      h += '<line x1="'+(sX1-10)+'" y1="'+(sY-0.35)+'" x2="'+(sX1-10)+'" y2="'+(sY+4*ls+0.35)+
            '" stroke="'+W+'" stroke-width="2.5" opacity="'+op+'"/>';
-      h += '<line x1="'+(sX1-5)+'" y1="'+sY+'" x2="'+(sX1-5)+'" y2="'+(sY+4*ls)+
+      h += '<line x1="'+(sX1-5)+'" y1="'+(sY-0.35)+'" x2="'+(sX1-5)+'" y2="'+(sY+4*ls+0.35)+
            '" stroke="'+W+'" stroke-width="0.8" opacity="'+op+'"/>';
       h += '<circle cx="'+sX1+'" cy="'+(sY+1.3*ls)+'" r="2" fill="'+W+'" opacity="'+op+'"/>';
       h += '<circle cx="'+sX1+'" cy="'+(sY+2.7*ls)+'" r="2" fill="'+W+'" opacity="'+op+'"/>';
 
       // Simple barline center
-      h += '<line x1="'+midX+'" y1="'+sY+'" x2="'+midX+'" y2="'+(sY+4*ls)+
+      h += '<line x1="'+midX+'" y1="'+(sY-0.35)+'" x2="'+midX+'" y2="'+(sY+4*ls+0.35)+
            '" stroke="'+W+'" stroke-width="1.2" opacity="'+op+'"/>';
 
       // Repeat sign right
-      h += '<line x1="'+(sX2+bW2+10)+'" y1="'+sY+'" x2="'+(sX2+bW2+10)+'" y2="'+(sY+4*ls)+
+      h += '<line x1="'+(sX2+bW2+10)+'" y1="'+(sY-0.35)+'" x2="'+(sX2+bW2+10)+'" y2="'+(sY+4*ls+0.35)+
            '" stroke="'+W+'" stroke-width="2.5" opacity="'+op+'"/>';
-      h += '<line x1="'+(sX2+bW2+5)+'" y1="'+sY+'" x2="'+(sX2+bW2+5)+'" y2="'+(sY+4*ls)+
+      h += '<line x1="'+(sX2+bW2+5)+'" y1="'+(sY-0.35)+'" x2="'+(sX2+bW2+5)+'" y2="'+(sY+4*ls+0.35)+
            '" stroke="'+W+'" stroke-width="0.8" opacity="'+op+'"/>';
       h += '<circle cx="'+(sX2+bW2)+'" cy="'+(sY+1.3*ls)+'" r="2" fill="'+W+'" opacity="'+op+'"/>';
       h += '<circle cx="'+(sX2+bW2)+'" cy="'+(sY+2.7*ls)+'" r="2" fill="'+W+'" opacity="'+op+'"/>';
@@ -28455,23 +28516,23 @@ body.tr-on #syncBar { display: none !important; }
         // (Video-Export): nur Noten und Zeichen, ohne Linien und Taktstriche —
         // die goldene Ebene für die gerade klingende Note.
         if (!(opt && opt.noStaff)) {
-          h += '<line x1="'+(sX-10)+'" y1="'+sY+'" x2="'+(sX-10)+'" y2="'+(sY+4*ls)+'" stroke="'+W+'" stroke-width="1.2" opacity="'+op+'"/>';
-          h += '<line x1="'+(sX+bW+10)+'" y1="'+sY+'" x2="'+(sX+bW+10)+'" y2="'+(sY+4*ls)+'" stroke="'+W+'" stroke-width="1.2" opacity="'+op+'"/>';
+          h += '<line x1="'+(sX-10)+'" y1="'+(sY-0.35)+'" x2="'+(sX-10)+'" y2="'+(sY+4*ls+0.35)+'" stroke="'+W+'" stroke-width="1.2" opacity="'+op+'"/>';
+          h += '<line x1="'+(sX+bW+10)+'" y1="'+(sY-0.35)+'" x2="'+(sX+bW+10)+'" y2="'+(sY+4*ls+0.35)+'" stroke="'+W+'" stroke-width="1.2" opacity="'+op+'"/>';
         }
       } else {
       _drawSig(sX - 10);
       // Repeat sign left
-      h += '<line x1="'+(sX-10)+'" y1="'+sY+'" x2="'+(sX-10)+'" y2="'+(sY+4*ls)+
+      h += '<line x1="'+(sX-10)+'" y1="'+(sY-0.35)+'" x2="'+(sX-10)+'" y2="'+(sY+4*ls+0.35)+
            '" stroke="'+W+'" stroke-width="2.5" opacity="'+op+'"/>';
-      h += '<line x1="'+(sX-5)+'" y1="'+sY+'" x2="'+(sX-5)+'" y2="'+(sY+4*ls)+
+      h += '<line x1="'+(sX-5)+'" y1="'+(sY-0.35)+'" x2="'+(sX-5)+'" y2="'+(sY+4*ls+0.35)+
            '" stroke="'+W+'" stroke-width="0.8" opacity="'+op+'"/>';
       h += '<circle cx="'+sX+'" cy="'+(sY+1.3*ls)+'" r="2" fill="'+W+'" opacity="'+op+'"/>';
       h += '<circle cx="'+sX+'" cy="'+(sY+2.7*ls)+'" r="2" fill="'+W+'" opacity="'+op+'"/>';
 
       // Repeat sign right
-      h += '<line x1="'+(sX+bW+10)+'" y1="'+sY+'" x2="'+(sX+bW+10)+'" y2="'+(sY+4*ls)+
+      h += '<line x1="'+(sX+bW+10)+'" y1="'+(sY-0.35)+'" x2="'+(sX+bW+10)+'" y2="'+(sY+4*ls+0.35)+
            '" stroke="'+W+'" stroke-width="2.5" opacity="'+op+'"/>';
-      h += '<line x1="'+(sX+bW+5)+'" y1="'+sY+'" x2="'+(sX+bW+5)+'" y2="'+(sY+4*ls)+
+      h += '<line x1="'+(sX+bW+5)+'" y1="'+(sY-0.35)+'" x2="'+(sX+bW+5)+'" y2="'+(sY+4*ls+0.35)+
            '" stroke="'+W+'" stroke-width="0.8" opacity="'+op+'"/>';
       h += '<circle cx="'+(sX+bW)+'" cy="'+(sY+1.3*ls)+'" r="2" fill="'+W+'" opacity="'+op+'"/>';
       h += '<circle cx="'+(sX+bW)+'" cy="'+(sY+2.7*ls)+'" r="2" fill="'+W+'" opacity="'+op+'"/>';
@@ -30345,16 +30406,48 @@ body.tr-on #syncBar { display: none !important; }
   //   1  zwei Zeilen, nur der zweite Takt anders
   //   2  drei Zeilen: eine falsche weicht im ersten, eine im zweiten Takt ab → beide Takte genau hören
   //   3  vier Zeilen: zwei Abweichungen im zweiten, eine im ersten Takt, jeweils die ähnlichsten Übungen
-  var CQ_MAX_LV = 3;
+  // 07.12.2026 (Erwin: „mach maximal 3 antworten“): Stufe 3 (vier Zeilen) entfällt, höchste Stufe ist 2 (drei Zeilen).
+  var CQ_MAX_LV = 2;
   var _CQ_KEY = _nsKey('drumlion_v1_cquiz');
   var _cqState = (function() {
-    try { var o = JSON.parse(localStorage.getItem(_CQ_KEY) || 'null'); if (o && typeof o === 'object') { var lv = parseInt(o.lv, 10); return { n: _achNum(o.n), ok: !!o.ok, lv: (lv >= 0 && lv <= CQ_MAX_LV) ? lv : (o.ok ? 1 : 0) }; } } catch (e) {}
-    return { n: 0, ok: false, lv: 0 };
+    try { var o = JSON.parse(localStorage.getItem(_CQ_KEY) || 'null'); if (o && typeof o === 'object') { var lv = parseInt(o.lv, 10); return { n: _achNum(o.n), ok: !!o.ok, lv: (lv >= 0 && lv <= CQ_MAX_LV) ? lv : (lv > CQ_MAX_LV ? CQ_MAX_LV : (o.ok ? 1 : 0)), qAt: _achNum(o.qAt) }; } } catch (e) {}
+    return { n: 0, ok: false, lv: 0, qAt: 0 };
   })();
   var _cqShownFor = -1, _cq = null;
   function _cqSave() { try { localStorage.setItem(_CQ_KEY, JSON.stringify(_cqState)); } catch (e) {} }
   function _cqCount(lesson) { if (lesson && lesson.cat === 'notes' && !_rampMode) { _cqState.n++; _cqSave(); } }
+  // 07.12.2026 (Erwin: „nicht als popup. richtig in den kurs einbinden und in den fortschritt“): Das Quiz ist jetzt
+  // eine eigene Note-Reading-Lektion. Nach jeder dritten gespielten Noten-Lektion ist der nächste Note-Reading-Platz
+  // ein Quiz (CQ_ROUNDS Fragen); es zählt wie jede Lektion (Lektionszähler, Minuten, Tagesziel, Serie, Kursstand).
+  function _cqLessonDue() {
+    return typeof _cqState !== 'undefined' && !!_cqState && !_rampMode && !_freeMode &&
+           _cqState.n > 0 && _cqState.n % 3 === 0 && _cqState.qAt !== _cqState.n;
+  }
+  function _cqWrap(l) {
+    if (!l || l.cat !== 'notes' || l.quiz || !_cqLessonDue() || !_cqBuild(l.ex, 0)) return l;
+    return { quiz: true, ex: l.ex, bpm: l.bpm, sphm: l.sphm, entry: l.entry, cat: 'notes' };
+  }
+  var _cqT0 = 0;
+  function _cqLessonStart() {
+    _cqT0 = Date.now();
+    var ctrl = document.getElementById('dgCtrl');
+    if (ctrl) ctrl.innerHTML = '';
+    _cqOpen(_cqLessonDone);
+  }
+  function _cqLessonDone() {
+    var l = _shownLesson;
+    if (!l || !l.quiz) return;
+    var mins = Math.max(1, Math.round((Date.now() - (_cqT0 || Date.now())) / 60000));
+    _addLessonTime(mins);
+    _updateLevelUI();
+    var dm = _addDailyTime(mins);
+    if (dm) setTimeout(function() { _showDailyCelebration(dm); }, 1400);
+    _achAfterLesson(l);
+    _doneNextArmed = true;
+    _doneNext();
+  }
   function _cqDue() {
+    return false;   // seit 07.12.2026 eigene Lektion statt Einblendung nach „Weiter“ (siehe _cqWrap)
     var l = _shownLesson;
     return !!(l && l.cat === 'notes' && !_rampMode && !_freeMode && _cqState.n > 0 && _cqState.n % 3 !== 1 && _cqShownFor !== _cqState.n);
   }
@@ -30379,7 +30472,7 @@ body.tr-on #syncBar { display: none !important; }
     var right = _ltQuizEx('cq_a', X, X.beats, X.beats), wrongs = [];
     if (lv === 0) {
       cand.sort(function(a, b) { return (b.d - a.d) || (a.near - b.near); });
-      var F = cand[0].ex;
+      var F = _qzEasyWrong(X, pool) || cand[0].ex;
       wrongs.push(_ltQuizEx('cq_b', F, F.beats, F.beats));
     } else {
       cand.sort(function(a, b) { return (a.d - b.d) || (a.near - b.near); });
@@ -30468,6 +30561,7 @@ body.tr-on #syncBar { display: none !important; }
     skip.type = 'button';
     var next = add(foot, 'button', 'lt-go cq-next', _t('Continue'));
     next.type = 'button'; next.hidden = true;
+    if (lesson && lesson.quiz) skip.hidden = true;   // als Kurslektion: beantworten statt überspringen
     // Player in den Quiz-Zustand: Kopfzeile bleibt (Säule), Titel wird „Lese-Quiz“, Übungs-Bedienung ausgeblendet
     inner.classList.add('cq-mode');
     if (nameEl) nameEl.textContent = _t('Reading quiz');
@@ -30479,6 +30573,7 @@ body.tr-on #syncBar { display: none !important; }
       card.remove();
       inner.classList.remove('cq-mode');
       if (nameEl) nameEl.textContent = keepName;
+      if (more === 'abort') return;   // Lektion wurde anders verlassen (Nav, Neuladen der Lektion)
       if (more === true && left > 1) _cqOpen(done, left - 1);
       else done();
     };
@@ -36201,6 +36296,28 @@ body.tr-on #syncBar { display: none !important; }
     return beats.map(function(st) { return (st || []).map(function(n) { return n.rest ? 'r' + n.rest : (n.inst || '') + ':' + (n.head || ''); }).sort().join('+'); });
   }
   function _ltDist(a, b) { if (a.length !== b.length) return -1; var d = 0; for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; }
+  // Falsche Zeile für die leichte Quizfrage (Erwin, 07.12.2026: „oder ist immer die einfachste antwort?“). Vorher war es
+  // immer die verschiedenste Übung, meist mit anderem Notenwert, fast immer dieselbe (Stave 4 bzw. 36/37), also ohne
+  // Hinhören erratbar. Jetzt: gleicher Notenwert, möglichst gleich viele Noten (0, sonst ±1, ±2), deutlich andere Stellen,
+  // zufällig aus den fünf verschiedensten. Gibt es keine solche Übung, null (dann die alte Wahl).
+  function _qzHits(beats) { var h = 0; beats.forEach(function(st) { (st || []).forEach(function(n) { if (n && n.inst && !n.rest) h++; }); }); return h; }
+  function _qzEasyWrong(X, pool) {
+    var sx = _ltSig(X.beats), hx = _qzHits(X.beats);
+    for (var tol = 0; tol <= 2; tol++) {
+      var c = [];
+      pool.forEach(function(Y) {
+        if (Y === X || Y.noteValue !== X.noteValue || Math.abs(_qzHits(Y.beats) - hx) > tol) return;
+        var d = _ltDist(sx, _ltSig(Y.beats));
+        if (d >= 2) c.push({ ex: Y, d: d });
+      });
+      if (c.length >= (tol === 0 ? 2 : 1)) {   // gleich viele Noten zuerst, aber nur mit Auswahl
+        c.sort(function(a, b) { return b.d - a.d; });
+        c = c.slice(0, 5);
+        return c[Math.floor(Math.random() * c.length)].ex;
+      }
+    }
+    return null;
+  }
   function _ltQuizEx(id, base, b1, b2) {
     var e = {}, k;
     for (k in base) e[k] = base[k];
@@ -36230,6 +36347,7 @@ body.tr-on #syncBar { display: none !important; }
       right = _ltQuizEx('qz_a', X, X.beats, X.beats);
       wrong = _ltQuizEx('qz_b', X, X.beats, Y.beats);
     } else {
+      Y = _qzEasyWrong(X, pool) || Y;
       right = _ltQuizEx('qz_a', X, X.beats, X.beats);
       wrong = _ltQuizEx('qz_b', Y, Y.beats, Y.beats);
     }
