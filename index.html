@@ -3126,6 +3126,11 @@ body.tr-on #syncBar { display: none !important; }
     ["Skips", "Skips", "Saltos", "Pulos", "Jokers"],
     ["Pause jokers", "Pause-Joker", "Comodines de pausa", "Coringas de pausa", "Jokers pause"],
     ["Play 10 minutes a day to earn skips and build your streak.", "Spiel 10 Minuten am Tag, dann bekommst du Skips und baust deine Serie auf.", "Toca 10 minutos al día para ganar saltos y construir tu racha.", "Toque 10 minutos por dia para ganhar pulos e construir sua sequência.", "Joue 10 minutes par jour pour gagner des jokers et construire ta série."],
+    ["Streak lost: {n} days", "Serie gerissen: {n} Tage", "Racha perdida: {n} días", "Sequência perdida: {n} dias", "Série perdue : {n} jours"],
+    ["Play {m} minutes today and win it back.", "Spiel heute {m} Minuten und hol sie dir zurück.", "Toca {m} minutos hoy y recupérala.", "Toque {m} minutos hoje e recupere.", "Joue {m} minutes aujourd’hui et récupère-la."],
+    ["Streak won back!", "Serie zurückgeholt!", "¡Racha recuperada!", "Sequência recuperada!", "Série récupérée !"],
+    ["{n} days in a row again. That’s grit.", "Wieder {n} Tage in Folge. Das ist Biss.", "Otra vez {n} días seguidos. Eso es constancia.", "De novo {n} dias seguidos. Isso é garra.", "À nouveau {n} jours d’affilée. Ça, c’est du mental."],
+    ["Win back {n} days: {m} min left", "{n} Tage zurückholen: noch {m} Min.", "Recupera {n} días: faltan {m} min", "Recupere {n} dias: faltam {m} min", "Récupère {n} jours : encore {m} min"],
     ["{n} allrounder weeks", "{n} Allrounder-Wochen", "{n} semanas todoterreno", "{n} semanas completas", "{n} semaines polyvalentes"],
     // Kopfzeile, Metronom
     ["Metronome: ON", "Metronom: an", "Metrónomo: encendido", "Metrônomo: ligado", "Métronome : activé"],
@@ -4426,13 +4431,17 @@ body.tr-on #syncBar { display: none !important; }
   // ============================================================
   var _ACH_KEY = _nsKey('drumlion_v1_ach');
   var ACH_SKIP_MAX = 3, ACH_FREEZE_MAX = 2;
+  // Serie zurückholen (Entwurf 09.12.2026, Vorbild Duolingo „earn it back“): reißt eine Serie ab 3 Tagen
+  // (höchstens 7 Tage Pause), kann man sie am Tag der Rückkehr mit ACH_REPAIR_MIN Minuten zurückholen.
+  var ACH_REPAIR_MIN = 20, ACH_REPAIR_FROM = 3, ACH_REPAIR_GAP = 7;
+  function _achRepairOpen() { return _ach.lr >= ACH_REPAIR_FROM && _ach.lx === _achDay(0); }
   var ACH_STROKES = [1000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000];
   var ACH_BPM = [60, 80, 100, 120, 140, 160, 180, 200];
   var ACH_DONE = [1, 5, 10, 25, 50, 100];
   var ACH_STREAK = [3, 7, 14, 30, 60, 100, 200, 365];
   var ACH_CATS = { grooves: 'Grooves', fillins: 'Fills', rudiments: 'Rudiments', coordination: 'Coordination', notes: 'Reading' };
   var _ACH_DAY = /^\d{4}-\d{2}-\d{2}$/, _ACH_WK = /^\d{4}-W\d{2}$/;
-  function _achBlank() { return { se: 0, su: 0, sd: '', dl: '', dc: 0, db: 0, sm: 0, fe: 0, fu: 0, rep: 0, tb: {}, pb: {}, aw: '', ac: [], ad: '', an: 0, bx: [], lp: [] }; }
+  function _achBlank() { return { se: 0, su: 0, sd: '', dl: '', dc: 0, db: 0, sm: 0, fe: 0, fu: 0, rep: 0, tb: {}, pb: {}, aw: '', ac: [], ad: '', an: 0, bx: [], lp: [], lr: 0, lx: '' }; }
   function _achNum(v) { v = Math.floor(+v || 0); return v > 0 && v < 1e9 ? v : 0; }
   function _achStr(v, re) { v = String(v || ''); return re.test(v) ? v : ''; }
   function _achMergeInto(a, o) {
@@ -4458,6 +4467,10 @@ body.tr-on #syncBar { display: none !important; }
       id = Math.floor(+id || 0);
       if (id > 0 && a.bx.indexOf(id) === -1 && a.bx.length < 60) { a.bx.push(id); ch = true; }
     });
+    var lx = _achStr(o.lx, _ACH_DAY), lr = Math.floor(+o.lr || 0);
+    if (!(lr >= 0 && lr < 1e5)) lr = 0;
+    if (lx > a.lx) { a.lx = lx; a.lr = lr; ch = true; }
+    else if (lx && lx === a.lx && lr < a.lr) { a.lr = lr; ch = true; }
     if (a.dc > a.db) { a.db = a.dc; ch = true; }
     return ch;
   }
@@ -4523,7 +4536,14 @@ body.tr-on #syncBar { display: none !important; }
       else if (_ach.dl === _achDay(2) && _achFreezes() > 0) {
         _ach.fu++; _ach.dc++;
         got.push({ e: '🧊', t: _t('Pause joker used'), s: _t('Yesterday is forgiven. Your streak lives on.') });
-      } else _ach.dc = 1;
+      } else {
+        if (_ach.dc >= ACH_REPAIR_FROM && _ach.dl && _ach.dl >= _achDay(ACH_REPAIR_GAP + 1)) {
+          _ach.lr = _ach.dc; _ach.lx = today;
+          // eigene Meldung, nicht in der Erfolgs-Sammelanzeige (dort fiele der Hinweis weg)
+          if (_getDailyMins() < ACH_REPAIR_MIN) _achShow([{ e: '💔', t: _t('Streak lost: {n} days', { n: _ach.lr }), s: _t('Play {m} minutes today and win it back.', { m: ACH_REPAIR_MIN }) }], 1200);
+        }
+        _ach.dc = 1;
+      }
       _ach.dl = today;
       if (_ach.dc > _ach.db) _ach.db = _ach.dc;
       if (_ach.dc % 7 === 0 && _achFreezes() < ACH_FREEZE_MAX) {
@@ -4542,6 +4562,12 @@ body.tr-on #syncBar { display: none !important; }
           got.push({ e: '⏭️', t: _t('Skip earned'), s: _t('Use it when you don’t feel like an exercise. It comes back later.') });
         }
       }
+      ch = true;
+    }
+    if (_achRepairOpen() && _ach.dl === today && _getDailyMins() >= ACH_REPAIR_MIN) {
+      _ach.dc = _ach.lr + _ach.dc; _ach.lr = 0;
+      if (_ach.dc > _ach.db) _ach.db = _ach.dc;
+      got.push({ e: '🔥', t: _t('Streak won back!'), s: _t('{n} days in a row again. That’s grit.', { n: _ach.dc }) });
       ch = true;
     }
     if (ACH_CATS[cat]) {
@@ -4622,7 +4648,8 @@ body.tr-on #syncBar { display: none !important; }
       var chip = function(txt, hot) { var x = document.createElement('span'); x.textContent = txt; if (hot) x.className = 'hot'; bar.appendChild(x); };
       var st = _achStreakNow();
       if (st || _ach.db || _achSkips() || _achFreezes()) {
-        chip('🔥 ' + st, st >= 3);
+        if (_achRepairOpen()) chip('💔 ' + _t('Win back {n} days: {m} min left', { n: _ach.lr, m: Math.max(1, Math.ceil(ACH_REPAIR_MIN - _getDailyMins())) }), true);
+        else chip('🔥 ' + st, st >= 3);
         chip('⏭ ' + _achSkips(), _achSkips() > 0);
         chip('🧊 ' + _achFreezes(), false);
       } else {
@@ -25077,7 +25104,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261208-175730';
+  var DL_BUILD = '20261208-223958';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
