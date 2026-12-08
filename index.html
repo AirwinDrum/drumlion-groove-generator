@@ -23866,6 +23866,51 @@ body.tr-on #syncBar { display: none !important; }
     var f = function(b) { return Array.isArray(b) ? b.map(function(sl) { return (sl || []).map(function(n) { return n.inst; }).sort().join('+'); }).join('|') : ''; };
     return f(ex.beats) + '#' + f(ex.beats2);
   }
+  // Gemischtes Fill-Raster (`grid2` = Slots je Viertel) ↔ gleichmäßiges Raster des Grid-Editors.
+  var DEV_BEAT_GRIDS = [1, 2, 3, 4, 6, 8];
+  function _devGridSpread(beats, stick, grid) {
+    var gcd = function(a, b) { return b ? gcd(b, a % b) : a; };
+    var L = grid.reduce(function(a, b) { return a * b / gcd(a, b); }, 1), tot = grid.reduce(function(a, b) { return a + b; }, 0);
+    if (DEV_BEAT_GRIDS.indexOf(L) === -1 || tot !== beats.length) return null;
+    var ob = [], os = [], si = 0;
+    for (var k = 0; k < grid.length * L; k++) { ob.push([]); os.push(null); }
+    grid.forEach(function(gq, b) {
+      for (var p = 0; p < gq; p++, si++) { var t = b * L + p * L / gq; ob[t] = beats[si] || []; os[t] = stick ? stick[si] : null; }
+    });
+    return { beats: ob, stick: os, L: L };
+  }
+  function _devFsFrac(grid, fs) {   // fillStart (Slot im gemischten Raster) → Anteil am Takt
+    var acc = 0;
+    for (var b = 0; b < grid.length; b++) { if (fs < acc + grid[b]) return (b + (fs - acc) / grid[b]) / grid.length; acc += grid[b]; }
+    return 1;
+  }
+  // Gleichmäßiger Takt aus dem Editor → je Viertel das kleinste Raster (mindestens das bisherige), das alle Noten,
+  // Handsätze und den Fill-Beginn trägt.
+  function _devGridFold(beats, stick, grid0, fs0) {
+    var q = grid0.length, n = beats.length;
+    if (!q || n % q) return null;
+    var L = n / q, fsT = Math.round(_devFsFrac(grid0, fs0 || 0) * n), grid = [], ob = [], os = [], fs = null;
+    for (var b = 0; b < q; b++) {
+      var c = DEV_BEAT_GRIDS.filter(function(x) { return L % x === 0 && x % grid0[b] === 0; }).find(function(x) {
+        for (var t = 0; t < L; t++) {
+          if (t % (L / x) === 0) continue;
+          var i = b * L + t;
+          if ((beats[i] && beats[i].length) || (stick && stick[i]) || i === fsT) return false;
+        }
+        return true;
+      });
+      if (!c) return null;
+      grid.push(c);
+      for (var p = 0; p < c; p++) {
+        var i = b * L + p * L / c;
+        if (i === fsT) fs = ob.length;
+        ob.push((beats[i] || []).map(function(nn) { return { inst: nn.inst, line: nn.line, head: nn.head }; }));
+        os.push(stick ? (stick[i] || null) : null);
+      }
+    }
+    if (fs == null) fs = ob.length;
+    return { beats: ob, stick: os.some(Boolean) ? os : null, grid: grid, fillStart: fs };
+  }
   function _devExovApply(ex, ov) {
     var b = _devCleanBeats(ov.beats);
     if (!b) return false;
@@ -23877,6 +23922,14 @@ body.tr-on #syncBar { display: none !important; }
     var s2 = b2 ? _devCleanStick(ov.stickings2, b2.length) : null;
     if (s2) ex.stickings2 = s2; else delete ex.stickings2;
     if (DEV_NOTE_VALUES.indexOf(ov.noteValue) !== -1) ex.noteValue = ov.noteValue;
+    var g2 = ov.grid2;
+    if (b2 && Array.isArray(g2) && g2.length && g2.every(function(x) { return DEV_BEAT_GRIDS.indexOf(x) !== -1; }) &&
+        g2.reduce(function(a, x) { return a + x; }, 0) === b2.length) {
+      ex.grid2 = g2.slice();
+      if (Number.isInteger(ov.fillStart) && ov.fillStart >= 0 && ov.fillStart <= b2.length) ex.fillStart = ov.fillStart;
+    } else if (ex.grid2 && (!b2 || ex.grid2.reduce(function(a, x) { return a + x; }, 0) !== b2.length)) {
+      delete ex.grid2;   // passt nicht mehr zum Takt: lieber gleichmäßig zeichnen als falsch
+    }
     return true;
   }
   (function _applyDevExov() {
@@ -25024,7 +25077,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261208-123907';
+  var DL_BUILD = '20261208-165807';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -30944,11 +30997,19 @@ body.tr-on #syncBar { display: none !important; }
     if (!_sbData) _sbLoad();
     var bars = [];
     for (var bi = 0; bi < src.length; bi++) {
-      var n = src[bi].length;
+      var srcBar = src[bi], srcSt = bi === 0 ? ex.stickings : ex.stickings2;
+      // Fill-Takt mit gemischtem Raster (`grid2`, z. B. Achtel + Sechzehntel, 08.12.2026): auf das gemeinsame
+      // Raster aufspreizen, beim Übernehmen faltet _devGridFold es wieder zusammen.
+      if (bi === 1 && Array.isArray(ex.grid2)) {
+        var sp = _devGridSpread(srcBar, srcSt, ex.grid2);
+        if (!sp) { _devRangeMsg('Dieser Fill mischt Raster, die der Grid-Editor nicht zusammen darstellen kann (z. B. Sechzehntel + Triolen)'); return; }
+        srcBar = sp.beats; srcSt = sp.stick;
+      }
+      var n = srcBar.length;
       if (SB_SIGS.indexOf(q) === -1 || SB_GRIDS.indexOf(n * 4 / q) === -1) { _devRangeMsg('Raster dieser Übung passt nicht in den Grid-Editor'); return; }
       var bar = _sbEmptyBar(n);
       if (q !== 4) bar.q = q;
-      src[bi].forEach(function(sl, i) {
+      srcBar.forEach(function(sl, i) {
         var seen = {};
         (sl || []).forEach(function(nn) {
           var r = SB_ROW_OF[nn && nn.inst];
@@ -30956,7 +31017,7 @@ body.tr-on #syncBar { display: none !important; }
           seen[r] = 1; bar.notes[i].push(nn.inst);
         });
       });
-      var st = bi === 0 ? ex.stickings : ex.stickings2;
+      var st = srcSt;
       if (Array.isArray(st)) for (var j = 0; j < n; j++) bar.stick[j] = (st[j] === 'R' || st[j] === 'L') ? st[j] : '';
       bars.push(bar);
     }
@@ -30977,7 +31038,7 @@ body.tr-on #syncBar { display: none !important; }
     if (!ids.length) { _devRangeMsg('Noch keine Übung geändert'); return; }
     var lines = ids.map(function(k) {
       var ex = EXERCISES.find(function(e) { return String(e.id) === k; }), ov = o[k], c = {};
-      ['noteValue', 'beats', 'beats2', 'stickings', 'stickings2'].forEach(function(f) { if (ov[f] != null) c[f] = ov[f]; });
+      ['noteValue', 'beats', 'beats2', 'stickings', 'stickings2', 'grid2', 'fillStart'].forEach(function(f) { if (ov[f] != null) c[f] = ov[f]; });
       return '// Übung ' + k + ' (' + (ex ? ex.name + ', ' + (ex.catLabel || ex.cat) : '?') + ')\n' + JSON.stringify(c);
     });
     var txt = 'Geänderte Übungen aus dem Grid-Editor (bitte so übernehmen):\n' + lines.join('\n');
@@ -32301,6 +32362,11 @@ body.tr-on #syncBar { display: none !important; }
     var ov = { base: _sbSong.exBase || _devExSig(ex), noteValue: SB_NOTE_VALUE[_sbGridOf(b1)], beats: _sbBeats(b1) };
     if (b1.stick.some(Boolean)) ov.stickings = b1.stick.slice();
     if (b2) { ov.beats2 = _sbBeats(b2); if (b2.stick.some(Boolean)) ov.stickings2 = b2.stick.slice(); }
+    if (b2 && Array.isArray(ex.grid2)) {   // Fill mit gemischtem Raster: zurückfalten, Notenwert der Übung behalten
+      var fo = _devGridFold(ov.beats2, ov.stickings2, ex.grid2, ex.fillStart);
+      if (fo) { ov.beats2 = fo.beats; ov.grid2 = fo.grid; ov.fillStart = fo.fillStart; if (fo.stick) ov.stickings2 = fo.stick; else delete ov.stickings2; }
+      ov.noteValue = ex.noteValue;
+    }
     var o = _devExovStore();
     o[id] = ov;
     try { localStorage.setItem(DEV_EXOV_KEY, JSON.stringify(o)); } catch (e) { _devToast('Konnte nicht speichern'); return; }
