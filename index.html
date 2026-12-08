@@ -25077,7 +25077,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261208-170805';
+  var DL_BUILD = '20261208-175730';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -30629,13 +30629,39 @@ body.tr-on #syncBar { display: none !important; }
       var F = _qzEasyWrong(X, pool) || cand[0].ex;
       wrongs.push(_ltQuizEx('cq_b', F, F.beats, F.beats));
     } else {
-      cand.sort(function(a, b) { return (a.d - b.d) || (a.near - b.near); });
-      var near = [], seen = {};
-      cand.forEach(function(c) { if (!seen[c.sig] && near.length < 3) { seen[c.sig] = 1; near.push(c.ex); } });
-      var N = function(i) { return near[Math.min(i, near.length - 1)]; };
-      wrongs.push(_ltQuizEx('cq_b', X, X.beats, N(0).beats));                       // zweiter Takt anders
-      if (lv >= 2) wrongs.push(_ltQuizEx('cq_c', X, N(1).beats, X.beats));          // erster Takt anders
-      if (lv >= 3 && near.length > 1) wrongs.push(_ltQuizEx('cq_d', X, X.beats, N(near.length > 2 ? 2 : 1).beats));
+      // Erwin, 08.12.2026: „jetzt ist bei den quizzes aber immer die beiden gleichen takte die lösung oder? das ist
+      // schlecht“. Vorher war die Lösung immer X|X und jede falsche Zeile hatte zwei verschiedene Takte. Jetzt hat die
+      // Lösung zufällig zwei gleiche oder zwei verschiedene Takte, die falschen genauso, und keine Zeile lässt sich
+      // daran erkennen, dass sie mit allen anderen einen Takt teilt.
+      var nearOf = function(Z, skip) {
+        var sz = _ltSig(Z.beats), out = [], seen = {};
+        (skip || []).forEach(function(k) { seen[_ltSig(k.beats).join('|')] = 1; });
+        pool.map(function(Y) {
+          var d = _ltDist(sz, _ltSig(Y.beats));
+          return { ex: Y, d: d + (Y.noteValue !== X.noteValue ? 100 : 0), sig: _ltSig(Y.beats).join('|') };
+        }).filter(function(c) { return c.d > 0; }).sort(function(a, b) { return a.d - b.d; }).forEach(function(c) {
+          if (!seen[c.sig] && out.length < 3) { seen[c.sig] = 1; out.push(c.ex); }
+        });
+        return out;
+      };
+      // Zeilen als Kette aus Takten von X und seinen Nachbarn: L0 = p|q, L1 = p|r, L2 = s|r (q ≠ r, p ≠ s).
+      // Welche Zeile die Lösung ist, wird ausgelost — so hat jede Zeile gleich oft zwei gleiche Takte und die
+      // „Mitte“ der Kette (L1) ist nur in jedem dritten Fall die richtige.
+      var pick = function(arr) { return arr[Math.floor(Math.random() * arr.length)]; };
+      var nb = nearOf(X, [X]), nbSame = nb.filter(function(z) { return z.noteValue === X.noteValue; });
+      var S = [X].concat(nbSame.length ? nbSame : nb);   // Takte mit gleichem Notenwert, wenn es welche gibt
+      if (S.length < 2) return null;
+      var p = pick(S), q = pick(S), r = pick(S.filter(function(z) { return z !== q; })), sB = pick(S.filter(function(z) { return z !== p; }));
+      var L = [[p, q], [p, r]];
+      if (lv >= 2) L.push([sB, r]);
+      if (Math.random() < 0.5) L = L.map(function(x) { return [x[1], x[0]]; });   // mal unterscheidet sich Takt 1, mal Takt 2
+      var ri = Math.floor(Math.random() * L.length);
+      right = _ltQuizEx('cq_a', X, L[ri][0].beats, L[ri][1].beats);
+      L.forEach(function(x, i) { if (i !== ri) wrongs.push(_ltQuizEx('cq_' + 'bcd'[wrongs.length], X, x[0].beats, x[1].beats)); });
+      var sigOf = function(e) { return _ltSig(e.beats).join('|') + '#' + _ltSig(e.beats2).join('|'); };
+      var used = {}; used[sigOf(right)] = 1;
+      wrongs = wrongs.filter(function(w) { var k = sigOf(w); if (used[k]) return false; used[k] = 1; return true; });
+      if (!wrongs.length) return null;
     }
     return { right: right, wrongs: wrongs, wrong: wrongs[0], hard: lv > 0, lv: lv, bpm: Math.round(Math.min(100, Math.max(70, right.minBPM || 80))) };
   }
