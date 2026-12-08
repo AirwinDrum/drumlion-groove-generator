@@ -25024,7 +25024,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261208-062117';
+  var DL_BUILD = '20261208-074607';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -26636,20 +26636,19 @@ body.tr-on #syncBar { display: none !important; }
   // Blues 4× Shuffle, Soul und Funk je 3 gerade + 1 Shuffle; Pop 100 bleibt als 5. Pop-Song (Erwin, Quiz 07.12.).
   var MUS_BASE = 'https://airwindrum.github.io/drumlion-musik/';
   // Tempo = in song.json gemessen (Suno hält das angefragte Tempo nicht immer ein: „DL Pop 80“ = 127 BPM).
-  // Stand 08.12.2026: 11 von 28 Songs fertig; fehlende Stile spielen weiter die Synth-Begleitung.
-  // Noch offen: pop92, rock120, funk100 (Raster doppelt, 200 BPM, neu bauen), electro*, soul104, piano*, blues70/84/96, funksw96, soulsw84.
+  // Stand 08.12.2026: alle 28 Songs fertig (+ Pop 100).
   var SUNO_BG = {
-    pop:     [['pop', 100], ['pop80', 127], ['pop112', 113], ['pop128', 131]],
-    rock:    [['rock90', 132], ['rock105', 125], ['rock138', 138]],
-    funk:    [['funk88', 92], ['funk116', 117]],
-    electro: [],
-    soul:    [['soul76', 75], ['soul90', 98]],
-    ballad:  []
+    pop:     [['pop', 100], ['pop80', 127], ['pop112', 113], ['pop128', 131], ['pop92', 97]],
+    rock:    [['rock90', 132], ['rock105', 125], ['rock138', 138], ['rock120', 120]],
+    funk:    [['funk88', 92], ['funk116', 117], ['funk100', 100]],
+    electro: [['electro100', 102], ['electro115', 116], ['electro124', 127], ['electro135', 101]],
+    soul:    [['soul76', 75], ['soul90', 98], ['soul104', 104]],
+    ballad:  [['piano64', 65], ['piano72', 71], ['piano80', 66], ['piano92', 68]]
   };
   var SUNO_BG_SW = {
-    blues:   [['blues112', 112]],
-    funk:    [],
-    soul:    []
+    blues:   [['blues112', 112], ['blues84', 112], ['blues96', 93], ['blues70', 96]],
+    funk:    [['funksw96', 95]],
+    soul:    [['soulsw84', 85]]
   };
   (function() {
     [SUNO_BG, SUNO_BG_SW].forEach(function(M) {
@@ -26658,12 +26657,13 @@ body.tr-on #syncBar { display: none !important; }
   })();
   // Song für Stil + Tempo: zuerst Songs, deren Tempostufen das Tempo abdecken (wie im Bauskript, 60–142),
   // darunter fest je Übung gewählt (gleiche Übung = gleicher Song); sonst der Song mit dem nächsten Tempo.
-  function _sunBgPick(list, T, id) {
+  function _sunBgPick(list, T, id, strict) {
     if (!list || !list.length) return '';
     var S = T > 0 ? T * (T < 60 ? 2 : T > 145 ? 0.5 : 1) : 0;
     if (!(S > 0)) return list[id % list.length][0];
     var ok = list.filter(function(e) { return S >= Math.max(60, e[1] * 0.7) - 3 && S <= Math.min(142, e[1] * 1.45) + 3; });
     if (ok.length) return ok[id % ok.length][0];
+    if (strict) return '';
     var best = list[0];
     list.forEach(function(e) { if (Math.abs(Math.log(e[1] / S)) < Math.abs(Math.log(best[1] / S))) best = e; });
     return best[0];
@@ -26731,7 +26731,12 @@ body.tr-on #syncBar { display: none !important; }
     if (GROOVE.song) return SUNO_SONGS[GROOVE.song] ? GROOVE.song : '';
     if ((GROOVE.beatsPerBar || 4) !== 4) return '';
     var st = _musStyleFor(GROOVE), id = Math.abs(GROOVE.id | 0);
-    return _sunBgPick((st.sw ? SUNO_BG_SW : SUNO_BG)[st.k], +T || 0, (id * 7 + 3));
+    var M = st.sw ? SUNO_BG_SW : SUNO_BG, n = id * 7 + 3, k = _sunBgPick(M[st.k], +T || 0, n, true);
+    // Deckt der Stil das Tempo nicht ab (z. B. Piano bei 130), einen anderen Stil derselben Art nehmen, der passt;
+    // sonst würde die Musik stark beschleunigt und klänge höher (playbackRate verschiebt die Tonhöhe mit).
+    if (!k && !_musStyleForce) { var ks = Object.keys(M).filter(function(x) { return x !== st.k; });
+      for (var j = 0; j < ks.length && !k; j++) k = _sunBgPick(M[ks[(id + j) % ks.length]], +T || 0, n, true); }
+    return k || _sunBgPick(M[st.k], +T || 0, n);
   }
   function _sunStart(key, T) {
     _sun = null;
