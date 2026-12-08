@@ -25077,7 +25077,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261208-165807';
+  var DL_BUILD = '20261208-170805';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -27825,6 +27825,7 @@ body.tr-on #syncBar { display: none !important; }
       }
       // Wird in der Balkenbildung gefüllt und von der Fähnchen-Logik gelesen.
       var beamedSlots = {};      // Stimme 1 (Hälse nach oben)
+      var gridLv = {};           // Fills mit gemischtem Raster: Balken-/Fähnchenzahl je Note aus ihrer Dauer
       var beamedSlotsV2 = {};    // Stimme 2 (Hälse nach unten)
       // Steht über der oberen Stimme eine Tuolenziffer? Dann rückt die Zählzeile
       // höher, sonst landet z.B. das „&“ auf der 3 oder 6.
@@ -27927,7 +27928,46 @@ body.tr-on #syncBar { display: none !important; }
         // Achtel und Achteltriolen 1 Balken, 16tel bis Septole 2, 32tel 3.
         // Eine volle Tuole bekommt ihre Zahl über den Balken.
         var _gs = 0;
-        grid.forEach(function(q) {
+        // Fills (08.12.2026, Erwin: „hier ist es falsch“ – Achtel + zwei 16tel hing als Fähnchen-Achtel neben
+        // dem 16tel-Paar): ein leerer Slot nach einer Note klingt mit, bricht den Balken also nicht. Dauer
+        // bis zur nächsten Note der Zählzeit bestimmt die Balkenzahl, Nebenbalken nur über die kurzen Noten,
+        // eine einzelne kurze Note bekommt einen Stummel. Fills zeichnen keine Pausen, darum nur dort.
+        if (GROOVE.cat === 'fillins') grid.forEach(function(q) {
+          var notes = [];
+          for (var gi = _gs; gi < _gs + q; gi++) if (beamable(gi)) notes.push(gi);
+          var lv = notes.map(function(i, k) {
+            var npb = q / ((k + 1 < notes.length ? notes[k + 1] : _gs + q) - i);
+            return npb <= 1.01 ? 0 : npb <= 3.01 ? 1 : npb <= 7.01 ? 2 : 3;
+          });
+          notes.forEach(function(i, k) { gridLv[i] = lv[k]; });
+          if (notes.length > 1) {
+            notes.forEach(function(i) { beamedSlots[i] = true; });
+            var mx = Math.max.apply(null, lv);
+            for (var L = 0; L < mx; L++) {
+              for (var k = 0; k < notes.length; k++) {
+                if (lv[k] <= L) continue;
+                var k2 = k;
+                while (k2 + 1 < notes.length && lv[k2 + 1] > L) k2++;
+                var x1 = slotX(notes[k]) + STX, bx = x1 - SW, bw;
+                if (k2 > k) bw = slotX(notes[k2]) + STX - x1 + 2 * SW;
+                else {
+                  var left = k > 0, nbx = slotX(notes[left ? k - 1 : k + 1]) + STX, w = Math.abs(x1 - nbx) * 0.45;
+                  bx = left ? x1 - w : x1 - SW; bw = w + SW;
+                }
+                h += '<rect x="'+bx+'" y="'+(BT + L * BSP)+'" width="'+bw+'" height="'+BH+'" fill="'+W+'" opacity="'+op+'"/>';
+                k = k2;
+              }
+            }
+            if (q === 3 || q === 5 || q === 6 || q === 7) {
+              var tx1 = slotX(notes[0]) + STX, tx2 = slotX(notes[notes.length - 1]) + STX;
+              upTupNum = true;
+              h += '<text x="'+((tx1+tx2)/2)+'" y="'+(BT-3)+'" text-anchor="middle" fill="'+W+
+                   '" font-size="9" font-style="italic" font-family="DM Sans,system-ui,sans-serif" opacity="'+(op*0.8)+'">'+q+'</text>';
+            }
+          }
+          _gs += q;
+        });
+        else grid.forEach(function(q) {
           var nb = (q <= 3) ? 1 : (q <= 7 ? 2 : 3), run = [];
           var flush = function() {
             if (run.length > 1) {
@@ -28478,7 +28518,10 @@ body.tr-on #syncBar { display: none !important; }
                 // einen Balken bekommen hat, alles andere braucht ein Fähnchen.
                 // Viertel (1 Slot je Zählzeit) haben kein Fähnchen — vorher bekamen die Viertel-
                 // Takte der Zweitakt-Kombis Achtelfähnchen (Erwin, 02.11.2026, Combo 103)
-                if (!beamedSlots[bi] && gridAt[bi].q > 1)
+                if (gridLv[bi] != null) {
+                  if (!beamedSlots[bi] && gridLv[bi] > 0)
+                    h += bravuraGlyph(gridLv[bi] === 1 ? 'flag8thUp' : 'flag16thUp', x + STX, stemTop, nc, op);
+                } else if (!beamedSlots[bi] && gridAt[bi].q > 1)
                   h += bravuraGlyph(gridAt[bi].q <= 3 ? 'flag8thUp' : 'flag16thUp', x + STX, stemTop, nc, op);
               } else if (nq === 8) {
                 // Achtel: Paar-Check (2er-Gruppen)
