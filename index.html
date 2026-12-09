@@ -25108,7 +25108,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261209-161546';
+  var DL_BUILD = '20261209-162044';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -26777,7 +26777,8 @@ body.tr-on #syncBar { display: none !important; }
   var _sunJs = {}, _sunBuf = {}, _sunReq = {};
   var _sun = null;            // aktiver Song der laufenden Übung: { dir, js, P, r, mult, harm, bass:{} }
   var _sunSrc = [];           // geplante Quellen (zum Stoppen)
-  var SUN_HARM_GAIN = 1.5, SUN_BASS_GAIN = 0.22;
+  // Bass doppelt so laut (+6 dB), Erwin 09.12.2026: „mach deinen bass lauter“ (vorher 0.22)
+  var SUN_HARM_GAIN = 1.5, SUN_BASS_GAIN = 0.45;
   function _sunLoad(url, cb) {
     if (_sunBuf[url]) { cb(_sunBuf[url]); return; }
     if (!aCtx) return;
