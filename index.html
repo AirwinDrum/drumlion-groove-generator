@@ -25108,7 +25108,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261209-162044';
+  var DL_BUILD = '20261209-163342';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -26817,6 +26817,8 @@ body.tr-on #syncBar { display: none !important; }
                 }), fixed: !!js.fixed,
                 bass: js.bass.map(function(x) { return x | 0; }).filter(function(x) { return x > 12 && x < 80; }),
                 mark: Math.min(1, Math.max(0, +js.mark || 0)), pre: Math.min(16, Math.max(0, +js.pre || 0)),
+                // Auftakt-Schläge vor dem Starttakt order[0] (09.12.2026, Songs starten nach dem Turnaround)
+                pk: js.pk == null ? null : Math.min(8, Math.max(0, +js.pk || 0)),
                 beats: Math.min(12, Math.max(1, js.beats | 0 || 4)),
                 // Basslinie je Takt [[Schlag, Ton], …] (Erwin 04.12.2026: „er muss immer dem song folgen“)
                 line: Array.isArray(js.line) ? js.line.map(function(bar) {
@@ -26878,15 +26880,19 @@ body.tr-on #syncBar { display: none !important; }
       var S = T * _sunPick(T, js), P = _sunNear(js, S), r = S / P;
       js.bass.forEach(function(m) { _sunLoad(dir + 'b' + m + '.mp3', function() {}); });
       _sunLoad(dir + 'h' + P + '.mp3', function(h) {
-        if (_sunPreTok !== tok || !playing || !(js.pre > 0)) return;
-        var XF = 0.006, preReal = js.pre * 60 / S, tS = t0 - preReal, now = aCtx.currentTime + 0.03;
+        // Beginnt der Song nicht bei Takt 0 (Erwin, 09.12.2026: „checke wann ein turnaround vorbei ist“), laufen
+        // die letzten js.pk Schläge vor dem Starttakt im Einzähler, also das Ende des Turnarounds.
+        var pb = js.pk != null ? js.pk : js.pre;
+        var so = js.pk != null ? js.mark + (js.pre + js.order[0] * js.beats - js.pk) * 60 / P : js.mark;
+        if (_sunPreTok !== tok || !playing || !(pb > 0) || so < 0) return;
+        var XF = 0.006, preReal = pb * 60 / S, tS = t0 - preReal, now = aCtx.currentTime + 0.03;
         var skip = Math.max(0, now - tS); if (skip > preReal - 0.1) return;
         var src = aCtx.createBufferSource(), g = aCtx.createGain(), v = _musGain() * SUN_HARM_GAIN;
         src.buffer = h.b; src.playbackRate.value = r;
         g.gain.setValueAtTime(0, tS + skip); g.gain.linearRampToValueAtTime(v, tS + skip + (skip ? 0.03 : XF));
         g.gain.setValueAtTime(v, t0 - XF / 2); g.gain.linearRampToValueAtTime(0, t0 + XF / 2);
         src.connect(g); g.connect(_aOut());
-        src.start(tS + skip, h.lead + js.mark + skip * r, (preReal - skip + XF) * r); src.stop(t0 + XF);
+        src.start(tS + skip, h.lead + so + skip * r, (preReal - skip + XF) * r); src.stop(t0 + XF);
         _sunPre = { s: src, g: g };
       });
     });
