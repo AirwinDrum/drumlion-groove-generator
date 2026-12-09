@@ -23350,6 +23350,7 @@ body.tr-on #syncBar { display: none !important; }
     // 27.10.2026). Schlüssel ist die id, nicht der Name — Namen können sich
     // beim Übersetzen ändern, die id bleibt. Umrechnung: RANGE_MIGRATIONS.
     var COORD_MAX_BY_ID = {
+      417: 90,    // Ride R Triplet · Snare L displaced (Erwin, 09.12.2026: „nur bis 90 bpm“)
       471: 100,   // Ride R 1/4 · Snare L Triplet
       472: 100    // Ride R Triplet · Snare L 1/4
     };
@@ -24725,6 +24726,9 @@ body.tr-on #syncBar { display: none !important; }
     // 100 statt 120 (Erwin, 27.10.2026, COORD_MAX_BY_ID)
     { key: 'r20261027-coord471', old: _oldRuns([[471, 472, {minBPM:40, maxBPM:120, step:10}]]) }
     ,
+    // Ride R Triplet · Snare L displaced endet bei 90 statt 120 (Erwin, 09.12.2026, COORD_MAX_BY_ID)
+    { key: 'r20261209-coord417', old: _oldRuns([[417, 417, {minBPM:30, maxBPM:120, step:10}]]) }
+    ,
     // Rudiments in der Mischform: vorher durchgehend 1er-Schritte (Erwin, 03.11.2026)
     { key: 'r20261103-rudmix', old: _RUD_MIX_OLD }
     ,
@@ -25104,7 +25108,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261208-223958';
+  var DL_BUILD = '20261209-161546';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -35842,12 +35846,15 @@ body.tr-on #syncBar { display: none !important; }
   // 17.11.2026 nach Erwins Unterricht („grooves etwas schneller, rudiments langsamer“): Grooves mit
   // Level × 1,3 der Spanne (Level 30 → ca. 80 statt 70 BPM), Rudiment-Deckel 80 / Paradiddles 70 /
   // Flams, Drags 60 (vorher 100 / 90 / 70 — ab Level 30 lag fast jedes Rudiment bei 99).
-  var PLACE_GROOVE_FAC = 1.3;
+  // 09.12.2026 (Erwin: „im level test bei den rudiments deutlich konservativer sein … viel langsamer starten“,
+  // Variante A): Rudiments nur Level × 0,4 der Spanne, Deckel 60 / Paradiddles 50 / Flams, Drags 45
+  // (vorher Level × 1 und 80 / 70 / 60 — Level 10 startete bei ca. 57, ab Level 50 bei 80 BPM).
+  var PLACE_GROOVE_FAC = 1.3, PLACE_RUD_FAC = 0.4;
   function _placeTarget(ex, L) {
     var n = _exSteps(ex), lo = _exBpm(ex, 0), hi = _exBpm(ex, n - 1);
-    var pct = Math.min(100, ex.cat === 'grooves' ? L * PLACE_GROOVE_FAC : L), t = lo + (hi - lo) * pct / 100;
+    var pct = Math.min(100, ex.cat === 'grooves' ? L * PLACE_GROOVE_FAC : ex.cat === 'rudiments' ? L * PLACE_RUD_FAC : L), t = lo + (hi - lo) * pct / 100;
     if (ex.cat === 'rudiments') {
-      var cap = /flam|drag|ratamacue|ruff|lesson 25/i.test(ex.name) ? 60 : /paradiddle/i.test(ex.name) ? 70 : 80;
+      var cap = /flam|drag|ratamacue|ruff|lesson 25/i.test(ex.name) ? 45 : /paradiddle/i.test(ex.name) ? 50 : 60;
       t = Math.min(t, cap);
     }
     if (/shuffle/i.test(ex.catLabel || '')) t -= 15;
