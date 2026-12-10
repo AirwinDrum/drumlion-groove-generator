@@ -25109,7 +25109,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261210-153737';
+  var DL_BUILD = '20261210-162322';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -30272,11 +30272,13 @@ body.tr-on #syncBar { display: none !important; }
     _lp.bar.style.width = '0%';
     var c = _lpCard();
     _lpEl(c, 'div', 'lt-kick', 'Dev only · not visible for members');
-    _lpEl(c, 'h2', 'lt-h', 'All explainer animations');
+    _lpEl(c, 'h2', 'lt-h', 'All explainer animations and song lessons');
     var groups = [
       ['Launchpad missions', LP_MISSIONS.map(function(m, i) { return { m: m, open: function() { _lp.el.querySelector('.lt-brand').innerHTML = 'LAUNCH<em>PAD</em>'; _lpMission(i); } }; })],
       ['Before a category (first contact)', ['coordination', 'rudiments', 'notes', 'fillins'].map(function(k) { return { m: LP_INTROS[k], open: function() { _lpOpenIntro(LP_INTROS[k]); } }; })],
-      ['Before an exercise (first time)', [20, 1004, 9001, 9002].map(function(id) { var m = LP_EX_INTROS[id]; return { m: m, sub: id === 20 ? 'Groove 20' : id === 1004 ? 'Rudiment' : id === 9001 ? 'Song path · Song 1' : 'Song path · Song 2', open: function() { _lpOpenIntro(m); } }; })]
+      ['Before an exercise (first time)', [20, 1004, 9001, 9002].map(function(id) { var m = LP_EX_INTROS[id]; return { m: m, sub: id === 20 ? 'Groove 20' : id === 1004 ? 'Rudiment' : id === 9001 ? 'Song path · Song 1' : 'Song path · Song 2', open: function() { _lpOpenIntro(m); } }; })],
+      // Song-Lektionen mit Noten und Bassdrum-Sprechblase (Erwin, 10.12.2026: „ich finde es nicht im dev“)
+      ['Song lessons (song path)', (SONG_EX || []).map(function(ex) { return { m: { icon: '🎵', t: ex.name, steps: [] }, small: ex.catLabel + ' · ' + _freeBpmFor(ex) + ' BPM', open: function() { _lpClose(); _startFree(ex); } }; })]
     ];
     groups.forEach(function(gr) {
       _lpEl(c, 'div', 'lt-kick', gr[0]);
@@ -30287,7 +30289,7 @@ body.tr-on #syncBar { display: none !important; }
         _lpEl(b, 'span', 'lp-m-i', it.m.icon || '•');
         var tx = _lpEl(b, 'span', 'lp-m-t');
         _lpEl(tx, 'b', null, it.m.t);
-        _lpEl(tx, 'small', null, (it.sub ? it.sub + ' · ' : '') + it.m.steps.length + (it.m.steps.length === 1 ? ' step' : ' steps'));
+        _lpEl(tx, 'small', null, it.small || ((it.sub ? it.sub + ' · ' : '') + it.m.steps.length + (it.m.steps.length === 1 ? ' step' : ' steps')));
         b.addEventListener('click', it.open);
       });
     });
