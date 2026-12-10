@@ -2539,6 +2539,7 @@ body.tr-on #syncBar { display: none !important; }
           <button class="pad-tgl" id="dgPadTgl" type="button" role="switch" aria-checked="false" title="Pad Mode: only Rudiments and Note Reading"><span class="pad-tgl-sw" aria-hidden="true"></span><span class="pad-tgl-l">Pad Mode</span></button>
           <!-- Launchpad (25.11.2026) -->
           <button class="legend-btn" id="dgLaunchBtn" type="button" title="Launchpad" aria-label="Launchpad"><span aria-hidden="true" style="font-size:13px;line-height:1">🚀</span></button>
+          <button class="legend-btn" id="dgAnimBtn" type="button" title="Animations (dev)" aria-label="Animations" style="display:none"><span aria-hidden="true" style="font-size:13px;line-height:1">🎬</span></button>
           <!-- Stats (16.09.2026) -->
           <button class="legend-btn" id="dgStatsBtn" type="button" title="Your stats" aria-label="Your stats">
             <svg viewBox="0 0 18 18" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -25108,7 +25109,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261209-163342';
+  var DL_BUILD = '20261210-133553';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -30257,6 +30258,40 @@ body.tr-on #syncBar { display: none !important; }
     if (next >= 0) { var go = _lpEl(row, 'button', 'lt-go', next === 0 ? _t("Let's go 🚀") : _t('Next mission')); go.type = 'button'; go.addEventListener('click', function() { _lpMission(next); }); }
     var back = _lpEl(row, 'button', 'lt-ghost', _t('To my course')); back.type = 'button'; back.addEventListener('click', _lpClose);
   }
+  // Dev-Übersicht aller Erkläranimationen (Erwin, 10.12.2026: „baue sie auch ins dev damit ich sie jederzeit ansehen kann“)
+  // Jede Animation lässt sich hier direkt öffnen, ohne Sperren und ohne Fortschritt zu brauchen.
+  function _lpDevList() {
+    if (playing) stopExercise();
+    if (!_lp) _lpBuild();
+    _lp.el.classList.add('open');
+    document.documentElement.style.overflow = 'hidden';
+    _lp.intro = null;
+    _lp.el.querySelector('.lt-brand').innerHTML = 'ANIMA<em>TIONS</em>';
+    _lp.bar.style.width = '0%';
+    var c = _lpCard();
+    _lpEl(c, 'div', 'lt-kick', 'Dev only · not visible for members');
+    _lpEl(c, 'h2', 'lt-h', 'All explainer animations');
+    var groups = [
+      ['Launchpad missions', LP_MISSIONS.map(function(m, i) { return { m: m, open: function() { _lp.el.querySelector('.lt-brand').innerHTML = 'LAUNCH<em>PAD</em>'; _lpMission(i); } }; })],
+      ['Before a category (first contact)', ['coordination', 'rudiments', 'notes', 'fillins'].map(function(k) { return { m: LP_INTROS[k], open: function() { _lpOpenIntro(LP_INTROS[k]); } }; })],
+      ['Before an exercise (first time)', [20, 1004, 9001, 9002].map(function(id) { var m = LP_EX_INTROS[id]; return { m: m, sub: id === 20 ? 'Groove 20' : id === 1004 ? 'Rudiment' : id === 9001 ? 'Song path · Song 1' : 'Song path · Song 2', open: function() { _lpOpenIntro(m); } }; })]
+    ];
+    groups.forEach(function(gr) {
+      _lpEl(c, 'div', 'lt-kick', gr[0]);
+      var list = _lpEl(c, 'div', 'lp-list');
+      gr[1].forEach(function(it) {
+        if (!it.m) return;
+        var b = _lpEl(list, 'button', 'lp-m'); b.type = 'button';
+        _lpEl(b, 'span', 'lp-m-i', it.m.icon || '•');
+        var tx = _lpEl(b, 'span', 'lp-m-t');
+        _lpEl(tx, 'b', null, it.m.t);
+        _lpEl(tx, 'small', null, (it.sub ? it.sub + ' · ' : '') + it.m.steps.length + (it.m.steps.length === 1 ? ' step' : ' steps'));
+        b.addEventListener('click', it.open);
+      });
+    });
+    var row = _lpEl(c, 'div', 'lt-row');
+    var back = _lpEl(row, 'button', 'lt-ghost', 'Close'); back.type = 'button'; back.addEventListener('click', _lpClose);
+  }
   function _lpCur() { return _lp.intro || LP_MISSIONS[_lp.m]; }
   function _lpMission(i) { _lp.intro = null; _lp.m = i; _lp.s = 0; _lp.taps = {}; _lp.bpm = 70; _lpStep(); }
   function _lpNext() { _lp.s++; _lpStep(); }
@@ -30548,7 +30583,9 @@ body.tr-on #syncBar { display: none !important; }
   function _lpIntroCheck(lesson) {
     try {
       if (!lesson || _rampMode || _freeMode || _gateBlocked) return;
-      var m = (lesson.ex && LP_EX_INTROS[lesson.ex.id]) || ((LP_PUBLIC_REF() || _devMode) ? LP_INTROS[lesson.cat] : null);
+      // Alle Erkläranimationen vorerst nur im Dev-Modus (Erwin, 10.12.2026: „die sind noch unfertig. Lass uns die erstmal schön machen“)
+      if (!_devMode && !LP_PUBLIC_REF()) return;
+      var m = (lesson.ex && LP_EX_INTROS[lesson.ex.id]) || LP_INTROS[lesson.cat];
       if (!m || _lpIsDone(m.id) || (_lp && _lp.el.classList.contains('open'))) return;
       setTimeout(function() { if (_shownLesson === lesson && !playing) _lpOpenIntro(m); }, 500);
     } catch (e) {}
@@ -38467,6 +38504,8 @@ body.tr-on #syncBar { display: none !important; }
   var LP_PUBLIC = false;
   window.__dlLpPublic = LP_PUBLIC;
   if (!LP_PUBLIC && !_devMode) document.getElementById('dgLaunchBtn').style.display = 'none';
+  if (_devMode) { var _abn = document.getElementById('dgAnimBtn'); _abn.style.display = ''; _abn.addEventListener('click', _lpDevList); }
+  try { if (_devMode && new URLSearchParams(window.location.search).get('anim') === '1') setTimeout(_lpDevList, 700); } catch (e) {}
   try { if (_devMode && new URLSearchParams(window.location.search).get('launch') === '1') setTimeout(_lpOpen, 600); } catch (e) {}
   try { var _ip = new URLSearchParams(window.location.search).get('intro'); if (_devMode && /^(coordination|rudiments|notes|fillins|fotf|buzz)$/.test(_ip || '')) setTimeout(function() { _lpOpenIntro(_ip === 'fotf' ? LP_EX_INTROS[20] : _ip === 'buzz' ? LP_EX_INTROS[1004] : LP_INTROS[_ip]); }, 700); } catch (e) {}
   // Ganz neu (keine Lektion, keine Einstufung aus dem Test, Launchpad noch nicht begonnen): Launchpad einmal von selbst öffnen
