@@ -2264,7 +2264,7 @@ body.tr-on #syncBar { display: none !important; }
   .sb-vid-sec.in { opacity: 1; }
 }
 /* Bassdrum-Sprechblase in Song-Lektionen (04.12.2026) */
-.kick-hint .kh-b { fill: var(--dl-raise, #222); stroke: var(--dl-gold-ink, #d4b45a); stroke-width: 1.2; stroke-linejoin: round; }
+.kick-hint .kh-b { fill: var(--dl-raise, #222); stroke: var(--dl-gold-ink, #d4b45a); stroke-width: 1.2; stroke-linejoin: round; filter: drop-shadow(0 1.5px 2px rgba(0,0,0,.35)); }
 .kick-hint .kh-f { fill: var(--dl-raise, #222); stroke: none; }
 .kick-hint .kh-d { fill: none; stroke: var(--dl-ink, #eee); stroke-width: 1.3; stroke-linecap: round; }
 .kick-hint .kh-h { fill: var(--dl-gold-ink, #d4b45a); fill-opacity: .35; }
@@ -25109,7 +25109,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261210-164741';
+  var DL_BUILD = '20261210-171831';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -27445,7 +27445,7 @@ body.tr-on #syncBar { display: none !important; }
     try { renderNot(cur == null ? -1 : cur, false, { svg: svg, plain: true }); } catch (e) {}
     finally { GROOVE = keep; }
     if (svg._vb) svg.setAttribute('viewBox', svg._vb);
-    if (b.kickHint) _kickHintDraw(svg);
+    if (b.kickHint || b.snareHint || b.hhHint) _kickHintDraw(svg, b);
     if (keep.song && keep.bars && b === keep.bars[keep.bars.length - 1]) _mbFinalBar(svg);
   }
   // Song-Ende (Erwin, 07.12.2026: „stelle da das ende immer deutlich dar“): Schlussstrich dünn + dick
@@ -27473,23 +27473,56 @@ body.tr-on #syncBar { display: none !important; }
     e.textContent = 'END';
     return e;
   }
-  // Bassdrum-Hinweis für Einsteiger (Erwin, 04.12.2026: „mach einfach ne kleine Bassdrum in einer Sprechblase
-  // daneben … Nur in den Song-Lektionen ganz am Anfang. danach immer seltener“): an jedem Kick-Notenkopf
-  // (Zeile 3,5 = y 68) eine Sprechblase mit einer kleinen Bassdrum. Gesteuert je Takt über `kickHint`.
-  function _kickHintDraw(svg) {
+  // Instrument-Hinweise für Einsteiger (Erwin, 04.12.2026: „mach einfach ne kleine Bassdrum in einer Sprechblase
+  // daneben … Nur in den Song-Lektionen ganz am Anfang. danach immer seltener“; 10.12.2026: „mache auch symbole für
+  // hi hat und snare dran in sprechblasen. beim bassdrumsymbol soll das mikrofonloch kleiner rechts unten im
+  // bassdrumfell zu sehen sein. bei der snare die spannschrauben … es muss geil werden“). Sprechblase rechts neben dem
+  // Notenkopf (am Taktende links), mit plastischer Vektor-Grafik aus einem gemeinsamen Sprite. Je Takt über
+  // `kickHint`, `snareHint`, `hhHint`. Lagen: Hi-Hat-Blase oben (y 0–38), Bassdrum 33–71, Snare 40–78.
+  var _INST_SPRITE = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"0\" height=\"0\" style=\"position:absolute\" aria-hidden=\"true\"> <defs> <radialGradient id=\"dlg-head\" cx=\"42%\" cy=\"36%\" r=\"70%\"><stop offset=\"0\" stop-color=\"#fbf7ec\"/><stop offset=\".65\" stop-color=\"#e9e1cc\"/><stop offset=\"1\" stop-color=\"#c9bea3\"/></radialGradient> <linearGradient id=\"dlg-hoop\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#3a3530\"/><stop offset=\".5\" stop-color=\"#15120f\"/><stop offset=\"1\" stop-color=\"#2b2723\"/></linearGradient> <linearGradient id=\"dlg-chrome\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\".45\" stop-color=\"#b9bcc2\"/><stop offset=\".55\" stop-color=\"#7d8188\"/><stop offset=\"1\" stop-color=\"#d9dbe0\"/></linearGradient> <linearGradient id=\"dlg-chromeh\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0\" stop-color=\"#7d8188\"/><stop offset=\".35\" stop-color=\"#ffffff\"/><stop offset=\".6\" stop-color=\"#a9adb4\"/><stop offset=\"1\" stop-color=\"#5f636a\"/></linearGradient> <linearGradient id=\"dlg-shell\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0\" stop-color=\"#7a5a1e\"/><stop offset=\".22\" stop-color=\"#e6c56a\"/><stop offset=\".42\" stop-color=\"#fff1bf\"/><stop offset=\".62\" stop-color=\"#c9a84c\"/><stop offset=\"1\" stop-color=\"#5e4415\"/></linearGradient> <radialGradient id=\"dlg-port\" cx=\"50%\" cy=\"45%\" r=\"55%\"><stop offset=\"0\" stop-color=\"#000\"/><stop offset=\".8\" stop-color=\"#1a1714\"/><stop offset=\"1\" stop-color=\"#3b352e\"/></radialGradient> <linearGradient id=\"dlg-bronze\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0\" stop-color=\"#8a5a1c\"/><stop offset=\".3\" stop-color=\"#e8b85c\"/><stop offset=\".5\" stop-color=\"#fff0c4\"/><stop offset=\".72\" stop-color=\"#d49a3e\"/><stop offset=\"1\" stop-color=\"#7a4c14\"/></linearGradient> <linearGradient id=\"dlg-bronze2\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0\" stop-color=\"#6e4512\"/><stop offset=\".35\" stop-color=\"#c88e38\"/><stop offset=\".55\" stop-color=\"#f3cf86\"/><stop offset=\"1\" stop-color=\"#5e3a0e\"/></linearGradient> <radialGradient id=\"dlg-snhead\" cx=\"40%\" cy=\"40%\" r=\"75%\"><stop offset=\"0\" stop-color=\"#ffffff\"/><stop offset=\".7\" stop-color=\"#ece7da\"/><stop offset=\"1\" stop-color=\"#cfc7b2\"/></radialGradient> <linearGradient id=\"dlg-wood\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#6b4a2a\"/><stop offset=\".45\" stop-color=\"#2a1a0e\"/><stop offset=\"1\" stop-color=\"#4a301a\"/></linearGradient> <radialGradient id=\"dlg-shadow\" cx=\"50%\" cy=\"50%\" r=\"50%\"><stop offset=\"0\" stop-color=\"#000\" stop-opacity=\".45\"/><stop offset=\"1\" stop-color=\"#000\" stop-opacity=\"0\"/></radialGradient> </defs> <symbol id=\"dl-ico-kick\" viewBox=\"0 0 40 32\"> <ellipse cx=\"20\" cy=\"30.6\" rx=\"15\" ry=\"1.4\" fill=\"url(#dlg-shadow)\"/> <path d=\"M9 25.5 L4.6 31 M31 25.5 L35.4 31\" stroke=\"url(#dlg-chromeh)\" stroke-width=\"1.7\" stroke-linecap=\"round\"/> <circle cx=\"4.6\" cy=\"31\" r=\".9\" fill=\"#2a2a2a\"/><circle cx=\"35.4\" cy=\"31\" r=\".9\" fill=\"#2a2a2a\"/> <g stroke=\"url(#dlg-chromeh)\" stroke-width=\"1.3\" stroke-linecap=\"round\"> <path id=\"dlk-rod\" d=\"M20 2.2 V.6 M18.6 .6 H21.4\"/> <use href=\"#dlk-rod\" transform=\"rotate(45 20 15.5)\"/><use href=\"#dlk-rod\" transform=\"rotate(90 20 15.5)\"/><use href=\"#dlk-rod\" transform=\"rotate(135 20 15.5)\"/> <use href=\"#dlk-rod\" transform=\"rotate(180 20 15.5)\"/><use href=\"#dlk-rod\" transform=\"rotate(225 20 15.5)\"/><use href=\"#dlk-rod\" transform=\"rotate(270 20 15.5)\"/><use href=\"#dlk-rod\" transform=\"rotate(315 20 15.5)\"/> </g> <circle cx=\"20\" cy=\"15.5\" r=\"14.2\" fill=\"url(#dlg-wood)\"/> <circle cx=\"20\" cy=\"15.5\" r=\"14.2\" fill=\"none\" stroke=\"#C9A84C\" stroke-width=\".7\"/> <circle cx=\"20\" cy=\"15.5\" r=\"13.1\" fill=\"none\" stroke=\"#e9cf86\" stroke-width=\".35\" opacity=\".8\"/> <g fill=\"url(#dlg-chrome)\" stroke=\"#3d4045\" stroke-width=\".3\"> <rect id=\"dlk-claw\" x=\"19\" y=\"1.6\" width=\"2\" height=\"2.6\" rx=\".5\"/> <use href=\"#dlk-claw\" transform=\"rotate(45 20 15.5)\"/><use href=\"#dlk-claw\" transform=\"rotate(90 20 15.5)\"/><use href=\"#dlk-claw\" transform=\"rotate(135 20 15.5)\"/> <use href=\"#dlk-claw\" transform=\"rotate(180 20 15.5)\"/><use href=\"#dlk-claw\" transform=\"rotate(225 20 15.5)\"/><use href=\"#dlk-claw\" transform=\"rotate(270 20 15.5)\"/><use href=\"#dlk-claw\" transform=\"rotate(315 20 15.5)\"/> </g> <circle cx=\"20\" cy=\"15.5\" r=\"12.2\" fill=\"url(#dlg-head)\"/> <circle cx=\"20\" cy=\"15.5\" r=\"12.2\" fill=\"none\" stroke=\"#000\" stroke-opacity=\".35\" stroke-width=\".6\"/> <circle cx=\"20\" cy=\"15.5\" r=\"6\" fill=\"none\" stroke=\"#C9A84C\" stroke-width=\"1.2\"/> <circle cx=\"20\" cy=\"15.5\" r=\"4\" fill=\"none\" stroke=\"#C9A84C\" stroke-width=\".5\" opacity=\".75\"/> <circle cx=\"20\" cy=\"15.5\" r=\"1.3\" fill=\"#C9A84C\"/> <circle cx=\"26.9\" cy=\"22\" r=\"1.75\" fill=\"url(#dlg-port)\"/> <circle cx=\"26.9\" cy=\"22\" r=\"1.75\" fill=\"none\" stroke=\"url(#dlg-chrome)\" stroke-width=\".7\"/> <path d=\"M10.6 10 A10.6 10.6 0 0 1 16.6 4.9\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.3\" stroke-linecap=\"round\" opacity=\".75\"/> </symbol> <symbol id=\"dl-ico-snare\" viewBox=\"0 0 40 32\"> <ellipse cx=\"20\" cy=\"29.4\" rx=\"16\" ry=\"2.2\" fill=\"url(#dlg-shadow)\"/> <path d=\"M4.5 9.5 V22.5 A15.5 5.2 0 0 0 35.5 22.5 V9.5 Z\" fill=\"url(#dlg-shell)\"/> <path d=\"M4.5 9.5 V22.5 A15.5 5.2 0 0 0 35.5 22.5 V9.5\" fill=\"none\" stroke=\"#3d2c0c\" stroke-width=\".35\"/> <path d=\"M4.5 22.5 A15.5 5.2 0 0 0 35.5 22.5\" fill=\"none\" stroke=\"url(#dlg-chromeh)\" stroke-width=\"1.7\"/> <g stroke=\"url(#dlg-chromeh)\" stroke-width=\".9\" stroke-linecap=\"round\"> <path d=\"M7.4 13.2 V25 M13 14.6 V26.9 M20 15.1 V27.6 M27 14.6 V26.9 M32.6 13.2 V25\"/> </g> <g fill=\"url(#dlg-chrome)\" stroke=\"#3d4045\" stroke-width=\".3\"> <rect x=\"6.3\" y=\"16.4\" width=\"2.2\" height=\"5\" rx=\"1.1\"/><rect x=\"11.9\" y=\"17.9\" width=\"2.2\" height=\"5\" rx=\"1.1\"/> <rect x=\"18.9\" y=\"18.4\" width=\"2.2\" height=\"5\" rx=\"1.1\"/><rect x=\"25.9\" y=\"17.9\" width=\"2.2\" height=\"5\" rx=\"1.1\"/> <rect x=\"31.5\" y=\"16.4\" width=\"2.2\" height=\"5\" rx=\"1.1\"/> </g> <g fill=\"#2b2b2b\"><circle cx=\"7.4\" cy=\"13.4\" r=\".55\"/><circle cx=\"13\" cy=\"14.8\" r=\".55\"/><circle cx=\"20\" cy=\"15.3\" r=\".55\"/><circle cx=\"27\" cy=\"14.8\" r=\".55\"/><circle cx=\"32.6\" cy=\"13.4\" r=\".55\"/></g> <ellipse cx=\"20\" cy=\"9.5\" rx=\"15.5\" ry=\"5.2\" fill=\"url(#dlg-snhead)\"/> <ellipse cx=\"20\" cy=\"9.5\" rx=\"15.5\" ry=\"5.2\" fill=\"none\" stroke=\"url(#dlg-chromeh)\" stroke-width=\"1.7\"/> <ellipse cx=\"20\" cy=\"9.6\" rx=\"13.1\" ry=\"4\" fill=\"none\" stroke=\"#b9ae94\" stroke-width=\".4\"/> <ellipse cx=\"15.5\" cy=\"8.3\" rx=\"5.5\" ry=\"1.3\" fill=\"#fff\" opacity=\".8\"/> </symbol> <symbol id=\"dl-ico-hh\" viewBox=\"0 0 40 32\"> <ellipse cx=\"20\" cy=\"31.2\" rx=\"9\" ry=\"1\" fill=\"url(#dlg-shadow)\"/> <path d=\"M20 14 V27.5 M20 25.6 L12.6 31.2 M20 25.6 L27.4 31.2 M20 25.6 V31.4\" stroke=\"url(#dlg-chromeh)\" stroke-width=\"1.5\" stroke-linecap=\"round\" fill=\"none\"/> <rect x=\"18.7\" y=\"16.6\" width=\"2.6\" height=\"3\" rx=\".6\" fill=\"url(#dlg-chrome)\" stroke=\"#3d4045\" stroke-width=\".3\"/> <path d=\"M20 1 V8\" stroke=\"url(#dlg-chromeh)\" stroke-width=\"1.1\" stroke-linecap=\"round\"/> <path d=\"M2.5 13.4 Q20 9.4 37.5 13.4 Q20 16.2 2.5 13.4 Z\" fill=\"url(#dlg-bronze2)\" stroke=\"#5e3a0e\" stroke-width=\".3\"/> <path d=\"M2.5 11.6 Q20 5.6 37.5 11.6 Q20 13.6 2.5 11.6 Z\" fill=\"url(#dlg-bronze)\" stroke=\"#6e4512\" stroke-width=\".35\"/> <path d=\"M6.5 11.3 Q20 6.9 33.5 11.3 M10.5 11 Q20 8 29.5 11\" fill=\"none\" stroke=\"#7a4c14\" stroke-width=\".25\" opacity=\".75\"/> <ellipse cx=\"20\" cy=\"8.3\" rx=\"3.8\" ry=\"1.5\" fill=\"url(#dlg-bronze)\" stroke=\"#6e4512\" stroke-width=\".3\"/> <rect x=\"18.8\" y=\"4.4\" width=\"2.4\" height=\"3.2\" rx=\".6\" fill=\"url(#dlg-chrome)\" stroke=\"#3d4045\" stroke-width=\".3\"/> <path d=\"M7.5 10.4 Q14 8.1 18.5 7.7\" fill=\"none\" stroke=\"#fff6dc\" stroke-width=\".8\" stroke-linecap=\"round\" opacity=\".9\"/> </symbol> </svg>";
+  function _instSprite() {
+    if (document.getElementById('dl-ico-kick')) return;
+    var d = document.createElement('div');
+    d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    d.innerHTML = _INST_SPRITE;
+    document.body.appendChild(d);
+  }
+  function _kickHintDraw(svg, b) {
+    b = b || { kickHint: true };
+    _instSprite();
     var NS = 'http://www.w3.org/2000/svg';
     var mk = function(tag, at, par) { var e = document.createElementNS(NS, tag); for (var k in at) e.setAttribute(k, at[k]); (par || svg).appendChild(e); return e; };
+    var hi = -Infinity;
+    Array.prototype.forEach.call(svg.querySelectorAll('line'), function(l) { if (+l.getAttribute('y1') === 40 && +l.getAttribute('y2') === 40) hi = Math.max(hi, +l.getAttribute('x2')); });
+    var heads = [];
     Array.prototype.forEach.call(svg.querySelectorAll('ellipse'), function(h) {
-      if (Math.abs(+h.getAttribute('cy') - 68) > 0.5) return;
-      // rechts neben dem Kopf, im Notensystem (die Blase deckt die Linien ab), Spitze zeigt auf den Kopf
-      var g = mk('g', { 'class': 'kick-hint', transform: 'translate(' + (+h.getAttribute('cx') + 9) + ',33)', 'aria-hidden': 'true' });
-      mk('polygon', { points: '6,24 -2,34 6,30', 'class': 'kh-b' }, g);
-      mk('rect', { x: 6, y: 0, width: 40, height: 32, rx: 8, 'class': 'kh-b' }, g);
-      mk('polygon', { points: '7.2,24.6 0.5,32.2 7.2,29', 'class': 'kh-f' }, g);
-      mk('line', { x1: 19, y1: 26, x2: 16.5, y2: 29.5, 'class': 'kh-d' }, g);
-      mk('line', { x1: 33, y1: 26, x2: 35.5, y2: 29.5, 'class': 'kh-d' }, g);
-      mk('circle', { cx: 26, cy: 15, r: 10, 'class': 'kh-d' }, g);
-      mk('circle', { cx: 26, cy: 15, r: 5.8, 'class': 'kh-d kh-h' }, g);
+      var cy = +h.getAttribute('cy'), cx = +h.getAttribute('cx');
+      if (b.kickHint && Math.abs(cy - 68) < 0.6) heads.push({ k: 'kick', x: cx, y: 68, top: 33 });
+      if (b.snareHint && Math.abs(cy - 52) < 0.6) heads.push({ k: 'snare', x: cx, y: 52, top: 40 });
+    });
+    if (b.hhHint) {
+      var seen = {};
+      Array.prototype.forEach.call(svg.querySelectorAll('polygon'), function(pg) {
+        var pts = (pg.getAttribute('points') || '').trim().split(/\s+/).map(function(q) { return q.split(',').map(Number); });
+        if (pts.length !== 6) return;
+        var mx = 0, my = 0; pts.forEach(function(q) { mx += q[0]; my += q[1]; }); mx /= 6; my /= 6;
+        if (Math.abs(my - 36) > 1.2) return;
+        var key = Math.round(mx);
+        if (seen[key] || seen[key - 1] || seen[key + 1]) return;
+        seen[key] = 1; heads.push({ k: 'hh', x: mx - 1.3, y: 36, top: 0 });
+      });
+    }
+    heads.forEach(function(h) {
+      var W = 46, H = 38, right = !(isFinite(hi) && h.x + 9 + 6 + W > hi + 2), s = right ? 1 : -1;
+      var g = mk('g', { 'class': 'kick-hint inst-' + h.k, transform: 'translate(' + (h.x + s * 9) + ',' + h.top + ')', 'aria-hidden': 'true' });
+      var ty = h.y - h.top, b0 = Math.max(9, Math.min(H - 9, ty - 7)), b1 = Math.max(b0 + 6, Math.min(H - 3, ty));
+      var X = function(v) { return s * v; };
+      var pts = function(a) { return a.map(function(q) { return X(q[0]) + ',' + q[1]; }).join(' '); };
+      mk('polygon', { points: pts([[9, b0], [-2, ty], [9, b1]]), 'class': 'kh-b' }, g);
+      mk('rect', { x: right ? 6 : -6 - W, y: 0, width: W, height: H, rx: 9, 'class': 'kh-b' }, g);
+      mk('polygon', { points: pts([[10.4, b0 + 0.9], [-0.2, ty - 0.2], [10.4, b1 - 0.9]]), 'class': 'kh-f' }, g);
+      var u = mk('use', { x: (right ? 6 : -6 - W) + 3, y: 3, width: 40, height: 32 }, g);
+      u.setAttribute('href', '#dl-ico-' + h.k);
     });
   }
   // Kachel auf die Notenlinien zuschneiden: Nachbartakte teilen sich einen Taktstrich, die Linien
@@ -29990,14 +30023,14 @@ body.tr-on #syncBar { display: none !important; }
     var bar = function(pat) { return { beats: pat.map(function(x) { return x ? [K()] : []; }), noteValue: 'quarter' }; };
     var song1 = function(id, song, name) {
       var bars = [], i;
+      // Kein Four on the Floor im Song-Pfad (Erwin, 10.12.2026: „wir bauen ja auf groove auf hin. da gibts das noch nicht“)
       for (i = 0; i < 8; i++) bars.push(bar([1, 0, 0, 0]));
-      for (i = 0; i < 8; i++) bars.push(bar([1, 0, 1, 0]));
-      for (i = 0; i < 8; i++) bars.push(bar([1, 1, 1, 1]));
+      for (i = 0; i < 16; i++) bars.push(bar([1, 0, 1, 0]));
       // Bassdrum-Sprechblase: Teil 1 ganz, danach nur noch die ersten Takte eines Teils („immer seltener“)
       [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16].forEach(function(j) { bars[j].kickHint = true; });
       return { id: id, cat: 'grooves', song: song, name: name, catLabel: 'Songs', noteValue: 'quarter',
                hihatHands: 'one', showLabels: true, minBPM: 70, maxBPM: 70, step: 5, beats: bars[0].beats, bars: bars,
-               parts: [{ at: 0, m: 'KICK ON 1', say: 'sg_k1' }, { at: 8, m: 'KICK ON 1 AND 3', say: 'sg_k13' }, { at: 16, m: 'KICK ON EVERY BEAT', say: 'sg_k1234' }] };
+               parts: [{ at: 0, m: 'KICK ON 1', say: 'sg_k1' }, { at: 8, m: 'KICK ON 1 AND 3', say: 'sg_k13' }] };
     };
     // Song 2 (Erwin 04.12.: „Anschliessend der nächste Song mit Bassdrum und Snare“; Quiz: Teil 1 Bassdrum 1 + Snare 3,
     // Teil 2 Backbeat, Teil 3 Bassdrum auf allen vier + Snare 2 und 4)
@@ -30006,13 +30039,12 @@ body.tr-on #syncBar { display: none !important; }
     var song2 = function(id, song, name) {
       var bars = [], i;
       for (i = 0; i < 8; i++) bars.push(bar2([1, 0, 0, 0], [0, 0, 1, 0]));
-      for (i = 0; i < 8; i++) bars.push(bar2([1, 0, 1, 0], [0, 1, 0, 1]));
-      for (i = 0; i < 8; i++) bars.push(bar2([1, 1, 1, 1], [0, 1, 0, 1]));
+      for (i = 0; i < 16; i++) bars.push(bar2([1, 0, 1, 0], [0, 1, 0, 1]));
       [0, 1].forEach(function(j) { bars[j].kickHint = true; });   // Sprechblase nur noch ganz am Anfang
+      [0, 1, 2, 3, 8, 9].forEach(function(j) { bars[j].snareHint = true; });   // Snare-Blase: neu auf 3, dann auf 2 + 4
       return { id: id, cat: 'grooves', song: song, name: name, catLabel: 'Songs', noteValue: 'quarter',
                hihatHands: 'one', showLabels: true, minBPM: 70, maxBPM: 70, step: 5, beats: bars[0].beats, bars: bars,
-               parts: [{ at: 0, m: 'KICK 1 · SNARE 3', say: 'sg_s1' }, { at: 8, m: 'KICK 1 + 3 · SNARE 2 + 4', say: 'sg_s2' },
-                       { at: 16, m: 'KICK EVERY BEAT · SNARE 2 + 4', say: 'sg_s3' }] };
+               parts: [{ at: 0, m: 'KICK 1 · SNARE 3', say: 'sg_s1' }, { at: 8, m: 'KICK 1 + 3 · SNARE 2 + 4', say: 'sg_s2' }] };
     };
     // Hi-Hat-Songs (Erwin, 10.12.2026: „jetzt mach die hi-hat songs“; Quiz 04.12.: Song A Hi-Hat nur mit der Bassdrum
     // auf 1 + 3, Song B nur mit der Snare auf 2 + 4, Song C auf allen vier Schlägen). Bassdrum 1 + 3 und Snare 2 + 4
@@ -30023,6 +30055,7 @@ body.tr-on #syncBar { display: none !important; }
       var bars = [], i;
       for (i = 0; i < 8; i++) bars.push(bar3(hhA));
       for (i = 0; i < 16; i++) bars.push(bar3(hhB));
+      [8, 9, 10, 11].forEach(function(j) { bars[j].hhHint = true; });   // Hi-Hat-Blase, wenn die neue Hi-Hat einsetzt
       return { id: id, cat: 'grooves', song: song, name: name, catLabel: 'Songs', noteValue: 'quarter',
                hihatHands: 'one', showLabels: true, minBPM: 70, maxBPM: 70, step: 5, beats: bars[0].beats, bars: bars,
                parts: [{ at: 0, m: partA[0], say: partA[1] }, { at: 8, m: partB[0], say: partB[1] }] };
@@ -30081,14 +30114,14 @@ body.tr-on #syncBar { display: none !important; }
     { k: 'focus', inst: 'kick', v: 'lp_kick1', h: 'This is the bass drum.', p: "It's also called the kick. It's the big drum on the floor. Tap it." },
     { k: 'how', inst: 'kick', v: 'lp_kick2', h: 'Play it with your right foot.', p: 'Press the pedal down and let it bounce back up. Heel down, use your ankle.' },
     { k: 'note', inst: 'kick', v: 'lp_kick3', h: 'This is its note.', p: 'The bass drum sits in the bottom space of the staff.' },
-    { k: 'tips', v: 'sg_go', h: 'Your first song!', items: ['Bass drum on 1 first. Then on 1 and 3. Then on every beat.', 'The little bass drum next to the note shows you where to play.', 'Before every change you hear what comes next.'] }
+    { k: 'tips', v: 'sg_goa', h: 'Your first song!', items: ['Bass drum on 1 first. Then on 1 and 3.', 'The little bass drum next to the note shows you where to play.', 'Before every change you hear what comes next.'] }
   ] };
   // Song 2: Snare erklären (Texte wie die Launchpad-Mission), dann der Song
   LP_EX_INTROS[9002] = LP_EX_INTROS[9003] = { id: 'isong2', icon: '💥', t: 'The snare drum', d: '', steps: [
     { k: 'focus', inst: 'snare', v: 'lp_sn1', h: 'This is the snare drum.', p: 'It sits between your knees and gives that sharp crack. Tap it.' },
     { k: 'how', inst: 'snare', v: 'lp_sn2', h: 'Play it with your left hand.', p: 'Hit the middle of the drum and let the stick bounce right back up.' },
     { k: 'note', inst: 'snare', v: 'lp_sn3', h: 'This is its note.', p: 'The snare sits in the middle of the staff.' },
-    { k: 'tips', v: 'sg_go2', h: 'Song 2: bass drum and snare!', items: ['Snare on 3 first. Then snare on 2 and 4.', 'The bass drum keeps going: on 1, then on 1 and 3, then on every beat.', 'Before every change you hear what comes next.'] }
+    { k: 'tips', v: 'sg_go2a', h: 'Song 2: bass drum and snare!', items: ['Snare on 3 first. Then snare on 2 and 4.', 'The bass drum keeps going: on 1, then on 1 and 3.', 'Before every change you hear what comes next.'] }
   ] };
   // Song 3: Hi-Hat erklären (Texte und Stimme wie die Launchpad-Mission), dann der Song
   LP_EX_INTROS[9004] = { id: 'isong3', icon: '🎩', t: 'The hi-hat', d: '', steps: [
