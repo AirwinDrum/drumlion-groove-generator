@@ -25109,7 +25109,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261210-162322';
+  var DL_BUILD = '20261210-164741';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -30014,13 +30014,31 @@ body.tr-on #syncBar { display: none !important; }
                parts: [{ at: 0, m: 'KICK 1 · SNARE 3', say: 'sg_s1' }, { at: 8, m: 'KICK 1 + 3 · SNARE 2 + 4', say: 'sg_s2' },
                        { at: 16, m: 'KICK EVERY BEAT · SNARE 2 + 4', say: 'sg_s3' }] };
     };
+    // Hi-Hat-Songs (Erwin, 10.12.2026: „jetzt mach die hi-hat songs“; Quiz 04.12.: Song A Hi-Hat nur mit der Bassdrum
+    // auf 1 + 3, Song B nur mit der Snare auf 2 + 4, Song C auf allen vier Schlägen). Bassdrum 1 + 3 und Snare 2 + 4
+    // laufen durch; je Song erst 8 Takte das Bekannte, dann 16 Takte die neue Hi-Hat. Rechte Hand Hi-Hat, linke Snare.
+    var H = function() { return { inst: 'hh', line: -0.5, head: 'x' }; };
+    var bar3 = function(hh) { return { beats: [0, 1, 2, 3].map(function(i) { var n = []; if (hh[i]) n.push(H()); if (i % 2 === 0) n.push(K()); else n.push(S()); return n; }), noteValue: 'quarter' }; };
+    var songH = function(id, song, name, hhA, hhB, partA, partB) {
+      var bars = [], i;
+      for (i = 0; i < 8; i++) bars.push(bar3(hhA));
+      for (i = 0; i < 16; i++) bars.push(bar3(hhB));
+      return { id: id, cat: 'grooves', song: song, name: name, catLabel: 'Songs', noteValue: 'quarter',
+               hihatHands: 'one', showLabels: true, minBPM: 70, maxBPM: 70, step: 5, beats: bars[0].beats, bars: bars,
+               parts: [{ at: 0, m: partA[0], say: partA[1] }, { at: 8, m: partB[0], say: partB[1] }] };
+    };
+    // Musik: Song 3 = Pop 100, Song 4 = Pop 92 (beide reichen bis 70 BPM), Song 5 = Suno-Song von Song 2 Version B
+    // (Suno-Downloads bis 03.01.2027 aufgebraucht; eigene Songs für 3–5 danach)
     // Erwin 04.12.: Song 1 Version A (ein Akkord pro Takt) bleibt, B ist raus. Song 2: zwei Suno-Versionen zum Wählen
-    return [song1(9001, 'song1a', 'Song 1'), song2(9002, 'song2a', 'Song 2 · Version A'), song2(9003, 'song2b', 'Song 2 · Version B')];
+    return [song1(9001, 'song1a', 'Song 1'), song2(9002, 'song2a', 'Song 2 · Version A'), song2(9003, 'song2b', 'Song 2 · Version B'),
+            songH(9004, 'pop', 'Song 3 · Hi-hat on 1 + 3', [0, 0, 0, 0], [1, 0, 1, 0], ['KICK 1 + 3 · SNARE 2 + 4', 'sg_h0'], ['HI-HAT ON 1 + 3 (WITH THE KICK)', 'sg_h1']),
+            songH(9005, 'pop92', 'Song 4 · Hi-hat on 2 + 4', [1, 0, 1, 0], [0, 1, 0, 1], ['HI-HAT ON 1 + 3 (WITH THE KICK)', 'sg_h1b'], ['HI-HAT ON 2 + 4 (WITH THE SNARE)', 'sg_h2']),
+            songH(9006, 'song2b', 'Song 5 · Hi-hat on 1 2 3 4', [0, 1, 0, 1], [1, 1, 1, 1], ['HI-HAT ON 2 + 4 (WITH THE SNARE)', 'sg_h2b'], ['HI-HAT ON EVERY BEAT', 'sg_h3'])];
   })();
   // Song-Pfad (Erwin 04.12.2026): die ersten Kurslektionen, fest der Reihe nach, vor Groove 1 —
   // Erklärung Bassdrum → Song 1 → Erklärung Snare → Song 2 (Bassdrum + Snare) → Hi-Hat … → Achtel → Groove 1.
   // Erklärung = LP_EX_INTROS[id], öffnet sich beim ersten Mal vor dem Song. Vorerst nur auf Dev-Geräten.
-  var SONG_PATH = [9001, 9002];
+  var SONG_PATH = [9001, 9002, 9004, 9005, 9006];   // + Hi-Hat-Songs 3–5 (10.12.2026)
   function _songById(id) { for (var i = 0; i < SONG_EX.length; i++) if (SONG_EX[i].id === id) return SONG_EX[i]; return null; }
   // Nur für komplette Anfänger (Erwin, 07.12.2026: „schon gestartete brauchen die nicht“):
   // keine Einstufung über Level 1 und vor dem ersten Song noch keine normale Lektion gespielt.
@@ -30071,6 +30089,13 @@ body.tr-on #syncBar { display: none !important; }
     { k: 'how', inst: 'snare', v: 'lp_sn2', h: 'Play it with your left hand.', p: 'Hit the middle of the drum and let the stick bounce right back up.' },
     { k: 'note', inst: 'snare', v: 'lp_sn3', h: 'This is its note.', p: 'The snare sits in the middle of the staff.' },
     { k: 'tips', v: 'sg_go2', h: 'Song 2: bass drum and snare!', items: ['Snare on 3 first. Then snare on 2 and 4.', 'The bass drum keeps going: on 1, then on 1 and 3, then on every beat.', 'Before every change you hear what comes next.'] }
+  ] };
+  // Song 3: Hi-Hat erklären (Texte und Stimme wie die Launchpad-Mission), dann der Song
+  LP_EX_INTROS[9004] = { id: 'isong3', icon: '🎩', t: 'The hi-hat', d: '', steps: [
+    { k: 'focus', inst: 'hh', v: 'lp_hh1', h: 'This is the hi-hat.', p: 'Two cymbals on a stand. Keep the pedal down so they stay closed. Tap it.' },
+    { k: 'how', inst: 'hh', v: 'lp_hh2', h: 'Play it with your right hand.', p: 'Let the stick drop onto the top cymbal and bounce back. Small, relaxed movements.' },
+    { k: 'note', inst: 'hh', v: 'lp_hh3', h: 'Its note is an x.', p: 'The hi-hat sits above the staff and looks like an x.' },
+    { k: 'tips', v: 'sg_go3', h: 'Song 3: here comes the hi-hat!', items: ['First bass drum and snare, like in Song 2.', 'Then the hi-hat on 1 and 3, together with the bass drum.', 'Before every change you hear what comes next.'] }
   ] };
   // Erklärungen vor dem ersten Kontakt mit einem Bereich im Kurs (einmal; Fortschritt wie die Missionen in _ach.lp)
   var LP_INTROS = {
@@ -30276,7 +30301,7 @@ body.tr-on #syncBar { display: none !important; }
     var groups = [
       ['Launchpad missions', LP_MISSIONS.map(function(m, i) { return { m: m, open: function() { _lp.el.querySelector('.lt-brand').innerHTML = 'LAUNCH<em>PAD</em>'; _lpMission(i); } }; })],
       ['Before a category (first contact)', ['coordination', 'rudiments', 'notes', 'fillins'].map(function(k) { return { m: LP_INTROS[k], open: function() { _lpOpenIntro(LP_INTROS[k]); } }; })],
-      ['Before an exercise (first time)', [20, 1004, 9001, 9002].map(function(id) { var m = LP_EX_INTROS[id]; return { m: m, sub: id === 20 ? 'Groove 20' : id === 1004 ? 'Rudiment' : id === 9001 ? 'Song path · Song 1' : 'Song path · Song 2', open: function() { _lpOpenIntro(m); } }; })],
+      ['Before an exercise (first time)', [20, 1004, 9001, 9002, 9004].map(function(id) { var m = LP_EX_INTROS[id]; return { m: m, sub: id === 20 ? 'Groove 20' : id === 1004 ? 'Rudiment' : id === 9001 ? 'Song path · Song 1' : id === 9002 ? 'Song path · Song 2' : 'Song path · Song 3', open: function() { _lpOpenIntro(m); } }; })],
       // Song-Lektionen mit Noten und Bassdrum-Sprechblase (Erwin, 10.12.2026: „ich finde es nicht im dev“)
       ['Song lessons (song path)', (SONG_EX || []).map(function(ex) { return { m: { icon: '🎵', t: ex.name, steps: [] }, small: ex.catLabel + ' · ' + _freeBpmFor(ex) + ' BPM', open: function() { _lpClose(); _startFree(ex); } }; })]
     ];
