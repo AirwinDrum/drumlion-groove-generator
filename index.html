@@ -24344,6 +24344,8 @@ body.tr-on #syncBar { display: none !important; }
   // nach dem Ausschalten läuft der Kurs mit allen Säulen weiter, dort sind dann einfach mehr davon abgehakt.
   var _PAD_KEY = 'drumlion_v1_padmode';
   var _padMode = (function() { try { return localStorage.getItem(_PAD_KEY) === '1'; } catch (e) {} return false; })();
+  // iOS-App (11.12.2026): ?pad=1 schaltet Pad Mode ein (Onboarding-Antwort „Only a practice pad“) und merkt es sich
+  try { if (new URLSearchParams(window.location.search).get('pad') === '1' && !_padMode) { _padMode = true; localStorage.setItem(_PAD_KEY, '1'); } } catch (e) {}
   // Rudiments laufen im Pad-Modus auch unter Level 2 mit (sonst gäbe es dort nur Lesen); die Säule wird
   // dafür wie beim Level-Gate gestartet. Nach dem Ausschalten wartet sie wieder auf ihr Gate.
   function _padEnsure() {
@@ -25141,7 +25143,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261211-142719';
+  var DL_BUILD = '20261211-170702';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -30983,6 +30985,7 @@ body.tr-on #syncBar { display: none !important; }
     }
     _doneNextArmed = false;
     _showFeedback(false);
+    _appPost({ type: 'feedback', value: _lessonFeedback || '' });
     // War das die Lektion im Endtempo, landet die Übung jetzt in `completed`
     var played = _shownLesson;
     var doneBefore = (_cState.completed || []).length;
@@ -31035,6 +31038,7 @@ body.tr-on #syncBar { display: none !important; }
     if (!_rampMode) { _achAfterLesson(_shownLesson); _cqCount(_shownLesson); }
     if (!_rampMode && _tr && _trPublic()) _trLesson();
     document.getElementById('dgTotal').style.display='inline';
+    _appPost({ type: 'lessonComplete', minutes: _lessonDurationMinutes(), cat: (_shownLesson && _shownLesson.cat) || '', name: (GROOVE && GROOVE.name) || '' });
     document.getElementById('dgCtrl').innerHTML =
       '<button class="btn-stp" id="dgAgain"><span class="btn-play-icon" style="border-color:transparent transparent transparent #ffffff;"></span>' + _t('Again') + '</button>'+
       '<button class="btn-go" id="dgNextLesson">' + _t('Done → Next') + '</button>';
@@ -36246,8 +36250,18 @@ body.tr-on #syncBar { display: none !important; }
   // Das ist keine echte Sperre (der Code liegt offen im Browser). Es hält aber ab, wer nur die Adresse
   // kopiert. Die echte Sperre kommt erst, wenn die Inhalte von einem Server mit Login kommen.
   // ============================================================
+  // iOS-App (Erwin, 11.12.2026: „BAUE DIE iOS APP für Drumlion“): Die App öffnet den Player in einer WebView mit
+  // ?app=ios und meldet sich über window.webkit.messageHandlers.drumlion. Dann gilt der Player als eingebettet
+  // (die App regelt Zugang und Abo selbst), und Lektionsende/Bewertung gehen an die App (Serie, XP, Pfad).
+  function _appPost(msg) {
+    try { if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.drumlion) window.webkit.messageHandlers.drumlion.postMessage(msg); } catch (e) {}
+  }
+  function _inApp() {
+    try { return new URLSearchParams(window.location.search).get('app') === 'ios' && !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.drumlion); } catch (e) { return false; }
+  }
   function _gateCheck() {
     if (_devMode) return false;
+    if (_inApp()) return false;
     try {
       if (new URLSearchParams(window.location.search).get('test') === '1') return false;
       return window.self === window.top;
@@ -39689,6 +39703,7 @@ body.tr-on #syncBar { display: none !important; }
     var _dm = _addDailyTime(_lessonDurationMinutes());
     if (_dm) setTimeout(function(){ _showDailyCelebration(_dm); }, 1400);
     document.getElementById('dgTotal').style.display='inline';
+    _appPost({ type: 'practiceComplete', minutes: _lessonDurationMinutes(), name: (GROOVE && GROOVE.name) || '' });
     document.getElementById('dgCtrl').innerHTML =
       '<button class="btn-go" id="dgAgain"><span class="btn-play-icon"></span>' + _t('Again') + '</button>';
     document.getElementById('dgAgain').addEventListener('click', startExercise);
