@@ -25117,7 +25117,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261210-183644';
+  var DL_BUILD = '20261211-105221';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -38547,7 +38547,13 @@ body.tr-on #syncBar { display: none !important; }
     var mark = function(v) {
       Array.prototype.forEach.call(box.querySelectorAll('.dl-fbx-btn'), function(b) { b.classList.toggle('swipe-hit', !!v && b.getAttribute('data-fb') === v); });
     };
+    // Test ohne Lektion (Erwin, 11.12.2026: „wie kann ich wischen testen?“): Player mit ?dev=1&fbtest=1 öffnen,
+    // das Popup erscheint sofort; eine Antwort zeigt nur, was erkannt wurde, und ändert nichts am Kurs.
+    var test = false;
+    try { test = _devMode && new URLSearchParams(location.search).get('fbtest') === '1'; } catch (e) {}
+    var LBL = { easy: 'Too easy', good: 'Just right', hard: 'Too hard' };
     var answer = function(v) {
+      if (test) { _devToast('✓ ' + LBL[v]); document.body.lastElementChild.style.zIndex = '2147483600'; try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {} return; }
       if (!_doneNextArmed) return;
       try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
       _lessonFeedback = v;
@@ -38604,6 +38610,14 @@ body.tr-on #syncBar { display: none !important; }
     }, true);
     // Doppeltipp darf nicht heranzoomen
     box.addEventListener('dblclick', function(e) { if (on()) e.preventDefault(); });
+    if (test) {
+      // auch normale Tipps auf die Knöpfe nur anzeigen
+      Array.prototype.forEach.call(box.querySelectorAll('.dl-fbx-btn'), function(btn) {
+        btn.addEventListener('click', function(e) { e.stopImmediatePropagation(); answer(btn.getAttribute('data-fb')); }, true);
+      });
+      box.style.zIndex = '2147483000';   // über Einstufung, Launchpad und Hinweisen
+      setTimeout(function() { _showFeedback(true); }, 1500);
+    }
   })();
 
   // Dev: Reset Course
