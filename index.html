@@ -25117,7 +25117,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261211-105221';
+  var DL_BUILD = '20261211-142039';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -38535,13 +38535,17 @@ body.tr-on #syncBar { display: none !important; }
   // „hoch/runter. aber doppeltippen für just right“). Nur mit dem Finger (pointerType touch/pen): nach oben
   // wischen = Too easy (im Endtempo, wo es kein „Too easy“ gibt: Nailed it), nach unten = Too hard / Not yet,
   // Doppeltipp irgendwo = Just right. Damit der Doppeltipp nicht schon beim ersten Tipp eine Antwort auslöst,
-  // werden Finger-Tipps im Popup 280 ms zurückgehalten und dann als normaler Klick nachgereicht. Vorerst nur
-  // im Dev-Modus.
+  // werden Finger-Tipps im Popup 280 ms zurückgehalten und dann als normaler Klick nachgereicht. Live auf
+  // iPads, sonst nur im Dev-Modus.
   (function() {
     var box = document.getElementById('dgFeedback'), card = box.querySelector('.dl-fbx-card');
     var TH = 60, TAP = 12, DBL = 280;
     var st = null, pend = null, lastTap = null, swallow = 0;
-    var on = function() { return _devMode && box.classList.contains('open'); };
+    // Freigabe (Erwin, 11.12.2026: „schalte das swipen für ipads mal frei, live“): auf iPads für alle, sonst nur Dev.
+    // iPadOS meldet sich als Mac, darum zusätzlich „Mac mit Touch“.
+    var iPad = /iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var allowed = function() { return _devMode || iPad; };
+    var on = function() { return allowed() && box.classList.contains('open'); };
     var vis = function(v) { var b = box.querySelector('[data-fb="' + v + '"]'); return b && b.style.display !== 'none' ? b : null; };
     var pick = function(dy) { return dy < 0 ? (vis('easy') ? 'easy' : 'good') : 'hard'; };
     var mark = function(v) {
@@ -38565,7 +38569,7 @@ body.tr-on #syncBar { display: none !important; }
       card.style.transform = ''; mark(null);
     };
     // Hinweiszeile + touch-action nur, wenn das Gerät einen Finger hat
-    var sync = function() { box.classList.toggle('swipe-on', !!(_devMode && window.matchMedia && matchMedia('(pointer: coarse)').matches)); };
+    var sync = function() { box.classList.toggle('swipe-on', !!(allowed() && window.matchMedia && matchMedia('(pointer: coarse)').matches)); };
     new MutationObserver(function() { if (box.classList.contains('open')) sync(); }).observe(box, { attributes: true, attributeFilter: ['class'] });
     box.addEventListener('pointerdown', function(e) {
       if (!on() || (e.pointerType !== 'touch' && e.pointerType !== 'pen')) return;
