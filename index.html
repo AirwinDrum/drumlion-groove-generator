@@ -458,6 +458,8 @@ html[data-theme="light"] .sp-tile { background: transparent; }
 .dg-body > .phase-row {
   display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: clamp(10px, 2vw, 20px);
   width: 100%;
+  /* Kreise immer ganz außen am Bildschirmrand, auch wenn der Inhalt schmaler ist (Erwin, 14.12.2026) */
+  width: auto; margin-left: calc(50% - 50vw + 12px); margin-right: calc(50% - 50vw + 12px);
 }
 .dg-body > .phase-row > .dl-dial-bar  { grid-column: 1; grid-row: 1; justify-self: start; }
 .dg-body > .phase-row > .controls     { grid-column: 2; grid-row: 1; }
@@ -25170,7 +25172,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261214-152107';
+  var DL_BUILD = '20261214-170154';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
