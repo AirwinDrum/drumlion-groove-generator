@@ -700,6 +700,14 @@ body.one-block #dgTotal { display: none !important; }
   font-size: 14px; font-weight: 700; cursor: pointer; transition: border-color 0.15s, color 0.15s; }
 .joker-btn:hover, .joker-btn:focus-visible { border-color: #C9A84C; color: var(--dl-gold-ink); outline: none; }
 .joker-btn[hidden] { display: none; }
+.dg-body > .phase-row > .dl-joker-side { grid-column: 3; grid-row: 2; justify-self: end; margin-top: -2px;
+  font-size: 12px; padding: 4px 10px; white-space: nowrap; opacity: 0.8; }
+.dg-body > .phase-row > .dl-joker-side:hover { opacity: 1; }
+.ni-tools .ach-bar { margin: 0; width: auto; padding: 0; gap: 4px; flex-wrap: nowrap; }
+.ni-tools .ach-bar span { font-size: 12px; padding: 3px 8px; white-space: nowrap; }
+/* Handy: in der Kopfleiste ist kein Platz → Zähler unter den Taktkreis (gegenüber vom Skip) */
+.dg-body > .phase-row > .ach-bar { grid-column: 1; grid-row: 2; justify-self: start; margin: -2px 0 0; width: auto; padding: 0; gap: 4px; flex-wrap: nowrap; }
+.dg-body > .phase-row > .ach-bar span { font-size: 12px; padding: 3px 7px; white-space: nowrap; }
 .dl-ach { margin-top: 18px; display: grid; gap: 10px; }
 .dl-ach h4 { margin: 0; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dl-gold-ink); }
 .dl-ach-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -2588,6 +2596,8 @@ body.tr-on #syncBar { display: none !important; }
               <circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/>
             </svg>
           </button>
+          <!-- Serie · Skips · Pause-Joker in der Kopfleiste statt unter Start (Erwin, 14.12.2026) -->
+          <button type="button" class="ach-bar" id="dgAchBar" hidden></button>
           <!-- Pad-Modus (01.12.2026): nur Rudiments + Note Reading -->
           <button class="pad-tgl" id="dgPadTgl" type="button" role="switch" aria-checked="false" title="Pad Mode: only Rudiments and Note Reading"><span class="pad-tgl-sw" aria-hidden="true"></span><span class="pad-tgl-l">Pad Mode</span></button>
           <!-- Launchpad (25.11.2026) -->
@@ -2768,6 +2778,8 @@ body.tr-on #syncBar { display: none !important; }
         <svg class="dl-dial-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="46"/><circle class="arc" cx="50" cy="50" r="46" pathLength="100"/></svg>
         <div class="dl-dial-in"><div class="countdown" id="dgCountdown"></div></div>
       </div>
+      <!-- Skip klein unter dem Zeitkreis, damit die Mitte nur Start zeigt (Erwin, 14.12.2026) -->
+      <button type="button" class="joker-btn dl-joker-side" id="dgJoker" hidden></button>
     </div>
     <div class="phase-info" id="dgInfo"></div>
 
@@ -2833,8 +2845,6 @@ body.tr-on #syncBar { display: none !important; }
       <div style="flex:1;"></div>
       <button class="nav-btn" id="dgNavNext" style="visibility:hidden;">Skip →</button>
     </div>
-    <div class="joker-row"><button type="button" class="joker-btn" id="dgJoker" hidden></button></div>
-    <button type="button" class="ach-bar" id="dgAchBar" hidden></button>
     <div class="level-display" id="dgLevelDisplay">
       <button class="level-nav-btn" id="dgLvlPrev" style="display:none;"></button>
       <span id="dgLvlText"><strong>Level 1</strong> · Lesson 1</span>
@@ -3159,6 +3169,7 @@ body.tr-on #syncBar { display: none !important; }
     ["Ruby", "Rubin", "Rubí", "Rubi", "Rubis"],
     ["Purple", "Lila", "Morado", "Roxo", "Violet"],
     ["+1 skip", "+1 Skip", "+1 salto", "+1 pulo", "+1 joker"],
+    ["Skip", "Skip", "Saltar", "Pular", "Passer"],
     ["Bonus exercise unlocked", "Bonus-Übung freigeschaltet", "Ejercicio extra desbloqueado", "Exercício bônus desbloqueado", "Exercice bonus débloqué"],
     ["A sneak peek from a higher level. Find it under Achievements.", "Ein Vorgeschmack aus einem höheren Level. Du findest sie unter Erfolge.", "Un adelanto de un nivel superior. Lo encuentras en Logros.", "Uma prévia de um nível mais alto. Está em Conquistas.", "Un avant-goût d’un niveau supérieur. Tu le trouves dans Succès."],
     ["Bonus exercises", "Bonus-Übungen", "Ejercicios extra", "Exercícios bônus", "Exercices bonus"],
@@ -4697,27 +4708,42 @@ body.tr-on #syncBar { display: none !important; }
     _loadCurrentLesson(false);
     setInfo(_t('Skipped. It comes back later.'));
   }
+  // Zähler: Kopfleiste, auf dem Handy unter dem Taktkreis (Erwin, 14.12.2026)
+  function _achPlace(bar) {
+    var phone = window.matchMedia && window.matchMedia('(max-width: 599px)').matches;
+    var to = phone ? document.querySelector('.dg-body > .phase-row') : document.getElementById('dgPadTgl');
+    if (!to) return;
+    if (phone) { if (bar.parentElement !== to) to.appendChild(bar); }
+    else if (bar.nextElementSibling !== to) to.parentElement.insertBefore(bar, to);
+  }
+  if (window.matchMedia) {
+    var _achMq = window.matchMedia('(max-width: 599px)');
+    var _achMqFn = function() { var b = document.getElementById('dgAchBar'); if (b) _achPlace(b); };
+    if (_achMq.addEventListener) _achMq.addEventListener('change', _achMqFn); else if (_achMq.addListener) _achMq.addListener(_achMqFn);
+  }
   function _achUi() {
     var b = document.getElementById('dgJoker');
     if (b) {
       var n = _achSkips();
       var show = n > 0 && !playing && phase !== 'done' && !_freeMode && !_rampMode && !_gateBlocked && !!_shownLesson && !_shownLesson.quiz;
       b.hidden = !show;
-      if (show) b.textContent = '⏭ ' + _t('Skip this one') + ' · ' + n;
+      if (show) { b.textContent = '⏭ ' + _t('Skip') + ' · ' + n; b.title = _t('Skip this one'); b.setAttribute('aria-label', _t('Skip this one') + ' · ' + n); }
     }
     var bar = document.getElementById('dgAchBar');
     if (bar) {
+      _achPlace(bar);
       bar.textContent = '';
       bar.hidden = !!_gateBlocked;
-      var chip = function(txt, hot) { var x = document.createElement('span'); x.textContent = txt; if (hot) x.className = 'hot'; bar.appendChild(x); };
+      var chip = function(txt, hot, tip) { var x = document.createElement('span'); x.textContent = txt; if (hot) x.className = 'hot'; if (tip) x.title = tip; bar.appendChild(x); };
       var st = _achStreakNow();
       if (st || _ach.db || _achSkips() || _achFreezes()) {
-        if (_achRepairOpen()) chip('💔 ' + _t('Win back {n} days: {m} min left', { n: _ach.lr, m: Math.max(1, Math.ceil(ACH_REPAIR_MIN - _getDailyMins())) }), true);
+        // Kopfleiste: kurz halten, ganzer Satz als Tooltip (Erwin, 14.12.2026)
+        if (_achRepairOpen()) { var rm = Math.max(1, Math.ceil(ACH_REPAIR_MIN - _getDailyMins())); chip('💔 ' + rm + ' min', true, _t('Win back {n} days: {m} min left', { n: _ach.lr, m: rm })); }
         else chip('🔥 ' + st, st >= 3);
         chip('⏭ ' + _achSkips(), _achSkips() > 0);
         chip('🧊 ' + _achFreezes(), false);
       } else {
-        var em = document.createElement('em'); em.textContent = '⏭ ' + _t('Play 10 minutes today to earn a skip'); bar.appendChild(em);
+        chip('🔥 0', false); chip('⏭ 0', false, _t('Play 10 minutes today to earn a skip')); chip('🧊 0', false);
       }
       bar.setAttribute('aria-label', _t('Achievements'));
     }
@@ -25172,7 +25198,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261214-173608';
+  var DL_BUILD = '20261214-183903';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
