@@ -25172,7 +25172,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261214-170154';
+  var DL_BUILD = '20261214-173608';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -30166,6 +30166,7 @@ body.tr-on #syncBar { display: none !important; }
   // Song-Pfad (Erwin 04.12.2026): die ersten Kurslektionen, fest der Reihe nach, vor Groove 1 —
   // Erklärung Bassdrum → Song 1 → Erklärung Snare → Song 2 (Bassdrum + Snare) → Hi-Hat … → Achtel → Groove 1.
   // Erklärung = LP_EX_INTROS[id], öffnet sich beim ersten Mal vor dem Song. Vorerst nur auf Dev-Geräten.
+  var SONG_PATH_AUTO = false;
   var SONG_PATH = [9001, 9002, 9004, 9005, 9006];   // + Hi-Hat-Songs 3–5 (10.12.2026)
   function _songById(id) { for (var i = 0; i < SONG_EX.length; i++) if (SONG_EX[i].id === id) return SONG_EX[i]; return null; }
   // Nur für komplette Anfänger (Erwin, 07.12.2026: „schon gestartete brauchen die nicht“):
@@ -30179,6 +30180,9 @@ body.tr-on #syncBar { display: none !important; }
     return true;
   }
   function _songPathLesson() {
+    // Übungssongs starten auch im Dev-Modus nicht mehr von selbst im Kurs (Erwin, 14.12.2026).
+    // Ansehen weiter über den Songs-Knopf (nur Dev). Wieder einschalten: SONG_PATH_AUTO = true.
+    if (!SONG_PATH_AUTO) return null;
     if (!_devMode || !SONG_EX || !_cState || !_songPathFor()) return null;
     var k = parseInt(_cState.songPath, 10); if (!(k >= 0)) k = 0;
     var ex = k < SONG_PATH.length ? _songById(SONG_PATH[k]) : null;
