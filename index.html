@@ -2156,6 +2156,9 @@ body.dl-hdr-pad #dgPadTgl { display: none; }
 .lt-head .lt-again { justify-self: end; }
 @media (max-width: 480px) { .lt-head { grid-template-columns: auto minmax(0, 1fr) auto; } }
 .lt-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; pointer-events: none; border-radius: 0 0 14px 14px; overflow: hidden; }
+/* Die Kopf-Leiste oben (.lt-prog mit margin-bottom 26px) vererbte ihren Abstand: die Linie im Notenkasten rutschte
+   26 px hoch und lag auf dem Sticking (Erwin, 12.12.2026). Im Notenkasten sitzt sie ganz unten am Rand. */
+.lt-play .lt-prog { margin: 0; }
 .lt-prog-fill { height: 100%; width: 100%; background: #C9A84C; transform: scaleX(0); transform-origin: left center; }
 .lt-kick-pro { color: var(--dl-gold-ink); }
 .lt-play svg { display: block; width: 100%; height: auto; }
@@ -4498,7 +4501,7 @@ body.tr-on #syncBar { display: none !important; }
   var ACH_BPM = [60, 80, 100, 120, 140, 160, 180, 200];
   var ACH_DONE = [1, 5, 10, 25, 50, 100];
   var ACH_STREAK = [3, 7, 14, 30, 60, 100, 200, 365];
-  var ACH_CATS = { grooves: 'Grooves', fillins: 'Fills', rudiments: 'Rudiments', coordination: 'Coordination', notes: 'Reading' };
+  var ACH_CATS = { grooves: 'Grooves', fillins: 'Fills', rudiments: 'Rudiments', coordination: 'Coordination', notes: 'Note Reading', songs: 'Songs' };
   var _ACH_DAY = /^\d{4}-\d{2}-\d{2}$/, _ACH_WK = /^\d{4}-W\d{2}$/;
   function _achBlank() { return { se: 0, su: 0, sd: '', dl: '', dc: 0, db: 0, sm: 0, fe: 0, fu: 0, rep: 0, tb: {}, pb: {}, aw: '', ac: [], ad: '', an: 0, bx: [], lp: [], lr: 0, lx: '' }; }
   function _achNum(v) { v = Math.floor(+v || 0); return v > 0 && v < 1e9 ? v : 0; }
@@ -25167,7 +25170,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261214-151606';
+  var DL_BUILD = '20261214-152107';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -36744,7 +36747,7 @@ body.tr-on #syncBar { display: none !important; }
   function _ltQuizEx(id, base, b1, b2) {
     var e = {}, k;
     for (k in base) e[k] = base[k];
-    e.id = id; e.name = 'Reading quiz'; e.catLabel = 'Reading'; e.beats = b1; e.beats2 = b2;
+    e.id = id; e.name = 'Note Reading quiz'; e.catLabel = 'Note Reading'; e.beats = b1; e.beats2 = b2;
     delete e.stickings;
     LT_BEGIN_EX[id] = e;
     return e;
@@ -36788,7 +36791,7 @@ body.tr-on #syncBar { display: none !important; }
     var play = _ltAdd(c, 'div', 'lt-play'), meta = _ltAdd(play, 'div', 'lt-head');
     _ltAdd(meta, 'span', 'lt-head-bpm', bpm + ' BPM');
     var hc = _ltAdd(meta, 'div', 'lt-head-c');
-    _ltAdd(hc, 'span', 'lt-head-cat', 'Reading');
+    _ltAdd(hc, 'span', 'lt-head-cat', 'Note Reading');
     _ltAdd(hc, 'span', 'lt-head-name', hard ? 'Spot the difference' : 'Pick the line');
     var again = _ltAdd(meta, 'button', 'lt-again', '▶ Play');
     again.type = 'button';
@@ -37057,7 +37060,7 @@ body.tr-on #syncBar { display: none !important; }
     var out = [], read = _ltAvg(st.skills.notes);
     if (read == null) read = { yes: 2, little: 1, no: 0 }[st.a.read];
     if (st.noread) read = 0;
-    [['Grooves', _ltAvg(st.skills.grooves)], ['Fills', _ltAvg(st.skills.fillins)], ['Rudiments', _ltAvg(st.skills.rudiments)], ['Coordination', _ltAvg(st.skills.coordination)], ['Reading', read]].forEach(function(p) {
+    [['Grooves', _ltAvg(st.skills.grooves)], ['Fills', _ltAvg(st.skills.fillins)], ['Rudiments', _ltAvg(st.skills.rudiments)], ['Coordination', _ltAvg(st.skills.coordination)], ['Note Reading', read]].forEach(function(p) {
       if (p[1] != null) out.push({ n: p[0], v: p[1], s: p[1] >= 1.5 ? 'Strong' : p[1] >= 0.75 ? 'Growing' : 'Your next step' });
     });
     return out;
