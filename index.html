@@ -477,7 +477,13 @@ html[data-theme="light"] .sp-tile { background: transparent; }
 .dl-dial .phase-badge { background: transparent !important; padding: 0 !important; border-radius: 0;
   font-size: clamp(11px, 1.3vw, 13px) !important; letter-spacing: 0.8px; line-height: 1.15; white-space: normal; max-width: 100%; }
 .dl-dial .countdown { font-size: clamp(22px, 3vw, 30px) !important; line-height: 1; min-width: 0; text-align: center; }
-.dl-dial .phase-badge small { display: block; font-size: 0.85em; font-weight: 600; opacity: 0.8; }
+.dl-dial .phase-badge small { display: block; font-size: 0.85em; font-weight: 700; opacity: 1; }
+/* Rechter Kreis: „SEKUNDEN“ klein über der Zahl, wie „TAKT“ links (Erwin, 15.12.2026) */
+.dl-dial .cd-lbl { display: block; font-size: calc(clamp(11px, 1.3vw, 13px) * 0.85); font-weight: 700; letter-spacing: 0.8px;
+  text-transform: uppercase; line-height: 1.15; color: #888; transition: color 0.3s; }
+.dl-dial .cd-lbl:empty { display: none; }
+.dg-body > .phase-row[data-ph="playing"] .dl-dial .cd-lbl { color: #8fb8ff; }
+.dg-body > .phase-row[data-ph="countIn"] .dl-dial .cd-lbl { color: var(--dl-gold-ink); }
 .dl-dial .phase-badge b { display: block; font-size: clamp(20px, 2.7vw, 27px); font-weight: 700; letter-spacing: 0; color: var(--dl-ink);
   font-variant-numeric: tabular-nums; line-height: 1.05; }
 .dg-body > .phase-row[data-ph="done"] .dl-dial { --dl-dial-c: #66bb6a; }
@@ -549,10 +555,11 @@ body.one-block #dgTotal { display: none !important; }
 }
 .b-bpm { font-size: clamp(11px, 2vw, 14px); font-weight: 700; white-space: nowrap; color: var(--dl-ink); }
 .b-dur { font-size: clamp(10px, 1.6vw, 13px); opacity: 1; white-space: nowrap; color: var(--dl-ink); }
+/* Pausensekunden zwischen den Blöcken: weiß, größer, fett (Erwin, 15.12.2026: „deutlicher“) */
 .pause-seg {
   height: 30px; display: flex; align-items: center; justify-content: center;
-  font-size: clamp(9px, 1.5vw, 11px); color: var(--dl-ink);
-  min-width: 18px; flex-shrink: 0;
+  font-size: clamp(13px, 2.2vw, 17px); font-weight: 700; color: var(--dl-ink);
+  min-width: 30px; padding: 0 2px; flex-shrink: 0;
 }
 
 /* BPM selector */
@@ -2776,7 +2783,7 @@ body.tr-on #syncBar { display: none !important; }
       </div>
       <div class="dl-dial dl-dial-time" id="dgDialT">
         <svg class="dl-dial-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="46"/><circle class="arc" cx="50" cy="50" r="46" pathLength="100"/></svg>
-        <div class="dl-dial-in"><div class="countdown" id="dgCountdown"></div></div>
+        <div class="dl-dial-in"><small class="cd-lbl" id="dgCdLbl"></small><div class="countdown" id="dgCountdown"></div></div>
       </div>
       <!-- Skip klein unter dem Zeitkreis, damit die Mitte nur Start zeigt (Erwin, 14.12.2026) -->
       <button type="button" class="joker-btn dl-joker-side" id="dgJoker" hidden></button>
@@ -3750,7 +3757,9 @@ body.tr-on #syncBar { display: none !important; }
     ["The bass drum keeps going: on 1, then on 1 and 3.", "Die Bassdrum läuft weiter: auf der 1, dann auf 1 und 3."],
     ["Song 3: here comes the hi-hat!", "Song 3: Jetzt kommt die Hi-Hat!"],
     ["First bass drum and snare, like in Song 2.", "Erst Bassdrum und Snare, wie in Song 2."],
-    ["Then the hi-hat on 1 and 3, together with the bass drum.", "Dann die Hi-Hat auf 1 und 3, zusammen mit der Bassdrum."]
+    ["Then the hi-hat on 1 and 3, together with the bass drum.", "Dann die Hi-Hat auf 1 und 3, zusammen mit der Bassdrum."],
+    ["Seconds", "Sekunden"],
+    ["Minutes", "Minuten"]
   ];
 
   var I18N = {};
@@ -4642,7 +4651,7 @@ body.tr-on #syncBar { display: none !important; }
     // Titelzeile
     var el = document.getElementById('dgLvlText');
     if (el) el.innerHTML =
-      (_cState && _cState.place ? '<span class="dl-mycourse">' + _t('Your personal course') + '</span><br>' : '') +
+      // „Dein persönlicher Kurs“ darüber entfernt (Erwin, 15.12.2026: „muss da immer … stehen?“)
       '<strong>' + _t('Level') + ' ' + info.level + '</strong> · ' + _t('Lesson') + ' ' + info.lessonInLevel;
 
     // Kapitel-Anzeige entfernt (Erwin, 12.11.2026): Level und Lektion reichen. Die Zeile fehlt im
@@ -25486,7 +25495,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261215-183329';
+  var DL_BUILD = '20261215-205436';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -29171,7 +29180,7 @@ body.tr-on #syncBar { display: none !important; }
       h += '<span class="b-dur" style="color:'+tc+'">'+_t('{n} bars', { n: dispBars })+'</span></div>';
       if (i < blocks.length-1 && pauses[i]) {
         var pa = (i===bIdx-1 && phase==='pause');
-        h += '<div class="pause-seg" style="color:'+(pa?'var(--dl-gold-ink)':'rgba(var(--dl-ink-rgb),0.45)')+'">'+pauses[i]+'s</div>';
+        h += '<div class="pause-seg" style="color:'+(pa?'var(--dl-gold-ink)':'var(--dl-ink)')+'">'+pauses[i]+'s</div>';
       }
     });
     h += '</div>';
@@ -29186,8 +29195,10 @@ body.tr-on #syncBar { display: none !important; }
     var s = {
       idle:    { bg:'rgba(var(--dl-ink-rgb),0.05)', c:'#888',    t:_t('READY') },
       countIn: { bg:'rgba(201,168,76,0.15)',  c:'var(--dl-gold-ink)', t:_t('COUNT IN') },
-      playing: { bg:'rgba(44,90,163,0.2)',    c:'#5b8fd9',
-                 t: _oneBlock() ? _t('Bar {a}/{b}', { a: 1, b: blocks[0].bars }) : _t('BLOCK {a}/{b}', { a: bIdx+1, b: blocks.length }) },
+      playing: { bg:'rgba(44,90,163,0.2)',    c:'#8fb8ff',   // heller (Erwin, 15.12.2026: „deutlicher“)
+                 // Im linken Kreis immer der Takt im laufenden Block; welcher Block dran ist, zeigt die
+                 // Blockleiste darunter (Erwin, 15.12.2026). Nur die Rampe des Einstufungstests zählt Blöcke.
+                 t: _rampMode ? _t('BLOCK {a}/{b}', { a: bIdx+1, b: blocks.length }) : _t('Bar {a}/{b}', { a: 1, b: (blocks[bIdx] || blocks[0]).bars }) },
       pause:   { bg:'rgba(201,168,76,0.1)',   c:'#888',    t:_t('PAUSE') },
       done:    { bg:'rgba(76,175,80,0.15)',   c:'#66bb6a', t:_t('DONE!'), html:'<span class="done-check">✔</span>' + _t('DONE!') }
     }[p] || { bg:'rgba(var(--dl-ink-rgb),0.05)', c:'#888', t:_t('READY') };
@@ -29220,8 +29231,11 @@ body.tr-on #syncBar { display: none !important; }
   // Restzeit seit dem letzten Nullstand und füllt sich bis zum Ende (Erwin, 11.12.2026).
   var _cdTotal = 0;
   function setCountdown(secs) {
-    var el = document.getElementById('dgCountdown');
-    el.textContent = (secs <= 0) ? '' : _secTxt(secs);
+    var el = document.getElementById('dgCountdown'), lb = document.getElementById('dgCdLbl');
+    // Zahl ohne „s“, die Einheit steht klein darüber (Erwin, 15.12.2026); ab einer Minute m:ss
+    var rs = Math.ceil(secs);
+    el.textContent = (secs <= 0) ? '' : (rs >= 60 ? _secTxt(secs) : String(rs));
+    if (lb) lb.textContent = (secs <= 0) ? '' : _t(rs >= 60 ? 'Minutes' : 'Seconds');
     if (secs <= 0) { _cdTotal = 0; if (_dialPh() !== 'done') _dialArc(100, false); return; }
     var jump = !_cdTotal || secs > _cdTotal + 0.5;
     if (jump) _cdTotal = secs;
@@ -29251,7 +29265,7 @@ body.tr-on #syncBar { display: none !important; }
   }
   // Takt im Badge, nur solange gespielt wird
   function _setBarBadge(txt) {
-    if (phase !== 'playing' || !_oneBlock()) return;
+    if (phase !== 'playing' || _rampMode) return;
     _barBadge(document.getElementById('dgBadge'), txt);
   }
   // Im Kreis: „BAR“ klein oben, „2/24“ groß darunter – so groß wie die Restzeit im rechten Kreis (11.12.2026)
