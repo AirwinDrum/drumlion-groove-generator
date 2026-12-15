@@ -24208,6 +24208,19 @@ body.tr-on #syncBar { display: none !important; }
       e.bpms = _rudTierList(e.minBPM, mx);
     });
   })();
+  // Rudiment-Starttempo angehoben (Erwin, 15.12.2026: „Flam: ab 40 bpm“). Alte Stufenliste bleibt in
+  // `_RUD_MIN_OLD` für die Umrechnung gespeicherter Stufen (RANGE_MIGRATIONS 'r20261215-flam40').
+  var RUD_MIN_BY_ID = { 1027: 40 };
+  var _RUD_MIN_OLD = {};
+  (function _rudimentMins() {
+    EXERCISES.forEach(function(e) {
+      var mn = RUD_MIN_BY_ID[e.id];
+      if (!mn || e.cat !== 'rudiments' || !e.bpms || !(e.minBPM < mn)) return;
+      _RUD_MIN_OLD[e.id] = { minBPM: e.minBPM, maxBPM: e.maxBPM, step: 1, bpms: e.bpms.slice() };
+      e.minBPM = mn;
+      e.bpms = _rudTierList(mn, e.maxBPM);
+    });
+  })();
 
   // Dev-Ranges aus diesem Browser auf die Übungen legen (siehe oben)
   (function _applyDevRanges() {
@@ -25120,6 +25133,9 @@ body.tr-on #syncBar { display: none !important; }
     ,
     // Basic Grooves 2 (Groove 21–40) komplett 80–140 statt 60–130 (Erwin, 07.12.2026)
     { key: 'r20261207-bg2-80-140', old: _oldRuns([[51, 70, {minBPM:60, maxBPM:130, step:10}]]) }
+    ,
+    // Flam startet bei 40 statt 30 (Erwin, 15.12.2026, RUD_MIN_BY_ID)
+    { key: 'r20261215-flam40', old: _RUD_MIN_OLD }
   ];
   // [von-id, bis-id, alte Werte] ausschreiben; mit `cat` kommen die gedeckelten
   // Übungen dieser Säule dazu (Start und Schrittweite blieben, nur das Ende sank)
@@ -25470,7 +25486,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261215-181506';
+  var DL_BUILD = '20261215-183329';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
