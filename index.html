@@ -25495,7 +25495,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261216-164717';
+  var DL_BUILD = '20261216-195014';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -29029,18 +29029,17 @@ body.tr-on #syncBar { display: none !important; }
         var _dY = hasV2 ? (SB + 24) : (sY + 4*ls + 18);
         // Schläge mit Vorschlag (lR, llR) zählen nicht: zwei Drags hintereinander sind kein Doppelschlag
         var _hand = function(i) { var s = stickings[i] ? String(stickings[i]) : ''; return /^[RL]$/.test(s) ? s : ''; };
-        var _gc = _C === _NOTA_LIGHT ? '176,138,46' : '201,168,76';
+        // Farben wie die R/L-Buchstaben bei Coordination: R Koralle, L Blau (Erwin, 16.12.2026)
+        var _lt = _C === _NOTA_LIGHT;
+        var _hc = { R: _lt ? '200,64,47' : '255,122,107', L: _lt ? '33,96,196' : '110,168,254' };
         for (var _di = 0; _di < n - 1; _di++) {
           var _h = _hand(_di);
           if (!_h || _hand(_di + 1) !== _h) continue;
           if (_di > 0 && _hand(_di - 1) === _h) continue;
           if (_di + 2 < n && _hand(_di + 2) === _h) continue;
           var _x1 = slotX(_di), _x2 = slotX(_di + 1);
-          // Bogen zwischen den Buchstaben (R ⌒ R): darüber läge er auf der untersten Notenlinie
-          var _ax1 = _x1 + 5.5, _ax2 = _x2 - 5.5, _am = (_ax1 + _ax2) / 2;
-          h += '<rect x="'+(_x1-9)+'" y="'+(_dY-15)+'" width="'+(_x2-_x1+18)+'" height="21" rx="10.5" fill="rgba('+_gc+',0.14)" stroke="rgba('+_gc+',0.6)" stroke-width="0.8" opacity="'+op+'"/>';
-          h += '<path d="M'+_ax1+' '+(_dY-2)+' Q'+_am+' '+(_dY-20)+' '+_ax2+' '+(_dY-2)+'" fill="none" stroke="rgba('+_gc+',1)" stroke-width="1.5" stroke-dasharray="1.8 1.6" stroke-linecap="round" opacity="'+op+'"/>';
-          h += '<circle cx="'+_ax2+'" cy="'+(_dY-2)+'" r="1.6" fill="rgba('+_gc+',1)" opacity="'+op+'"/>';
+          // Doppelschlag: farbige Umrandung um das Paar (Bogen am 16.12. auf Erwins Wunsch entfernt)
+          h += '<rect x="'+(_x1-9)+'" y="'+(_dY-15)+'" width="'+(_x2-_x1+18)+'" height="21" rx="10.5" fill="rgba('+_hc[_h]+',0.18)" stroke="rgba('+_hc[_h]+',0.85)" stroke-width="1" opacity="'+op+'"/>';
         }
       }
     }
