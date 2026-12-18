@@ -2811,7 +2811,7 @@ body.tr-on #syncBar { display: none !important; }
         <button type="button" id="dgDevGrid">Im Grid-Editor öffnen</button>
         <button type="button" id="dgDevExCopy">Geänderte Übungen kopieren</button>
         <button type="button" id="dgDevMusic" aria-pressed="true">Musik: an</button>
-        <select id="dgDevMusStyle" aria-label="Musikstil (dev)"><option value="">Stil: automatisch</option><option value="pop">Pop</option><option value="rock">Rock</option><option value="funk">Funk</option><option value="electro">Electro</option><option value="soul">Soul</option><option value="blues">Blues</option><option value="worship">Worship</option><option value="hiphop">Hip-Hop</option></select>
+        <select id="dgDevMusStyle" aria-label="Musikstil (dev)"><option value="">Stil: automatisch</option><option value="pop">Pop</option><option value="rock">Rock</option><option value="funk">Funk</option><option value="electro">Electro</option><option value="soul">Soul</option><option value="blues">Blues</option><option value="worship">Worship</option></select>
         <span id="dgDevRangeMsg"></span>
       </div>
     </div>
@@ -23721,7 +23721,7 @@ body.tr-on #syncBar { display: none !important; }
     // 27.10.2026). Schlüssel ist die id, nicht der Name — Namen können sich
     // beim Übersetzen ändern, die id bleibt. Umrechnung: RANGE_MIGRATIONS.
     var COORD_MAX_BY_ID = {
-      417: 90,    // Ride R Triplet · Snare L displaced (Erwin, 09.12.2026: „nur bis 90 bpm“)
+      417: 80,    // Ride R Triplet · Snare L displaced (Erwin, 09.12.2026: „nur bis 90 bpm“; 18.12.2026: „nur 80 bpm“)
       471: 100,   // Ride R 1/4 · Snare L Triplet
       472: 100    // Ride R Triplet · Snare L 1/4
     };
@@ -25113,6 +25113,9 @@ body.tr-on #syncBar { display: none !important; }
     // Ride R Triplet · Snare L displaced endet bei 90 statt 120 (Erwin, 09.12.2026, COORD_MAX_BY_ID)
     { key: 'r20261209-coord417', old: _oldRuns([[417, 417, {minBPM:30, maxBPM:120, step:10}]]) }
     ,
+    // … und seit 18.12.2026 bei 80 statt 90 (Erwin: „Ride R Triplet · Snare L displaced: nur 80 bpm“)
+    { key: 'r20261218-coord417', old: _oldRuns([[417, 417, {minBPM:30, maxBPM:90, step:10}]]) }
+    ,
     // Rudiments in der Mischform: vorher durchgehend 1er-Schritte (Erwin, 03.11.2026)
     { key: 'r20261103-rudmix', old: _RUD_MIX_OLD }
     ,
@@ -25495,7 +25498,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261216-195014';
+  var DL_BUILD = '20261218-160458';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
@@ -27084,13 +27087,13 @@ body.tr-on #syncBar { display: none !important; }
     soul:    { n: 'Soul',       bass: 'sine',  stab: 'organ',  pad: 'organ', mel: 'flute', arp: false },
     blues:   { n: 'Blues',      bass: 'pick',  stab: 'organ',  pad: null,    mel: 'lead',  arp: false },
     // Worship (Erwin, 08.12.2026: „mach bitte noch Worship mit rein“). Nur Suno-Songs; die Synth-Felder bleiben ungenutzt.
-    worship: { n: 'Worship',    bass: 'sine',  stab: 'piano',  pad: 'saw',   mel: 'bell',  arp: false },
-    // Hip-Hop (Erwin, 10.12.2026: „schmeiß piano stil raus und mach hip hop rein“). Nur Suno-Songs, gerade 16tel.
-    hiphop:  { n: 'Hip-Hop',    bass: 'synth', stab: 'ep',     pad: 'saw',   mel: 'bell',  arp: false }
+    worship: { n: 'Worship',    bass: 'sine',  stab: 'piano',  pad: 'saw',   mel: 'bell',  arp: false }
+    // Hip-Hop (10.12.2026) am 17.12.2026 wieder raus. Erwin: „das ist kein hip hop“ → neu machen (Prompts 7c, ab 03.01.2027).
+    // Zurück: hiphop: { n: 'Hip-Hop', bass: 'synth', stab: 'ep', pad: 'saw', mel: 'bell', arp: false }
   };
   // Triolische Stile seit 08.12.2026 auch Rock Shuffle und Piano 12/8 (SUNO_BG_SW); Worship nur gerade
   // Piano-Stil raus, Hip-Hop rein (Erwin, 10.12.2026: „schmeiß piano stil raus und mach hip hop rein“)
-  var MUS_STYLE_ROT = ['pop', 'rock', 'funk', 'electro', 'soul', 'hiphop', 'worship'], MUS_STYLE_SWING = ['blues', 'soul', 'funk', 'rock'];
+  var MUS_STYLE_ROT = ['pop', 'rock', 'funk', 'electro', 'soul', 'worship'], MUS_STYLE_SWING = ['blues', 'soul', 'funk', 'rock'];
   var _MUS_STYLE_KEY = 'drumlion_v1_music_style';   // nur DEV: Stil fest wählen (leer = automatisch)
   var _musStyleForce = (function() { try { var s = localStorage.getItem(_MUS_STYLE_KEY) || ''; return MUS_STYLES[s] ? s : ''; } catch (e) {} return ''; })();
   var _musStyle = MUS_STYLES.pop, _musSwing = false, _musMel = null;
@@ -27121,9 +27124,8 @@ body.tr-on #syncBar { display: none !important; }
     electro: [['electro100', 102], ['electro115', 116], ['electro124', 127], ['electro135', 101], ['electro138', 139]],
     soul:    [['soul76', 75], ['soul90', 98], ['soul104', 104]],
     // Worship nach Tempo (Erwin, 08.12.2026): langsam Anbetung, mittel Proklamation, schnell Praise; Auswahl = nächstes Tempo
-    worship: [['worship64', 65], ['worship72', 71], ['worship84', 85], ['worship100', 105], ['worship124', 130], ['worship138', 140]],
-    // Hip-Hop 10.12.2026: gerade 16tel, kein Intro (Prompts 7b); hiphop80 Harmonie per pre 0.75 nachgezogen
-    hiphop:  [['hiphop80', 83], ['hiphop90', 90], ['hiphop100', 100]]
+    worship: [['worship64', 65], ['worship72', 71], ['worship84', 85], ['worship100', 105], ['worship124', 130], ['worship138', 140]]
+    // Hip-Hop raus seit 17.12.2026 (Erwin: „das ist kein hip hop“); alt: hiphop80 (83), hiphop90 (90), hiphop100 (100)
   };
   var SUNO_BG_SW = {
     blues:   [['blues112', 112], ['blues84', 112], ['blues96', 93], ['blues70', 96], ['blues80', 84]],
