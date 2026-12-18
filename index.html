@@ -23722,6 +23722,7 @@ body.tr-on #syncBar { display: none !important; }
     // beim Übersetzen ändern, die id bleibt. Umrechnung: RANGE_MIGRATIONS.
     var COORD_MAX_BY_ID = {
       417: 80,    // Ride R Triplet · Snare L displaced (Erwin, 09.12.2026: „nur bis 90 bpm“; 18.12.2026: „nur 80 bpm“)
+      422: 80,    // Hi-Hat L Triplet · Snare R displaced (Erwin, 18.12.2026: „bis 80“)
       471: 100,   // Ride R 1/4 · Snare L Triplet
       472: 100    // Ride R Triplet · Snare L 1/4
     };
@@ -25116,6 +25117,9 @@ body.tr-on #syncBar { display: none !important; }
     // … und seit 18.12.2026 bei 80 statt 90 (Erwin: „Ride R Triplet · Snare L displaced: nur 80 bpm“)
     { key: 'r20261218-coord417', old: _oldRuns([[417, 417, {minBPM:30, maxBPM:90, step:10}]]) }
     ,
+    // Hi-Hat L Triplet · Snare R displaced endet bei 80 statt 120 (Erwin, 18.12.2026: „bis 80“, COORD_MAX_BY_ID)
+    { key: 'r20261218-coord422', old: _oldRuns([[422, 422, {minBPM:30, maxBPM:120, step:10}]]) }
+    ,
     // Rudiments in der Mischform: vorher durchgehend 1er-Schritte (Erwin, 03.11.2026)
     { key: 'r20261103-rudmix', old: _RUD_MIX_OLD }
     ,
@@ -25498,7 +25502,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261218-160458';
+  var DL_BUILD = '20261218-163602';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
