@@ -23723,6 +23723,10 @@ body.tr-on #syncBar { display: none !important; }
     var COORD_MAX_BY_ID = {
       417: 80,    // Ride R Triplet · Snare L displaced (Erwin, 09.12.2026: „nur bis 90 bpm“; 18.12.2026: „nur 80 bpm“)
       422: 80,    // Hi-Hat L Triplet · Snare R displaced (Erwin, 18.12.2026: „bis 80“)
+      466: 80,    // Snare L Triplet · Kick displaced (Erwin, 18.12.2026: „bis 80 bpm“)
+      451: 80,    // Ride R Triplet · Kick displaced (Erwin, 18.12.2026, Quiz: auch bis 80)
+      456: 80,    // Snare L Triplet · HH-Pedal displaced (Erwin, 18.12.2026, Quiz: auch bis 80)
+      461: 80,    // Ride R Triplet · HH-Pedal displaced (Erwin, 18.12.2026, Quiz: auch bis 80)
       471: 100,   // Ride R 1/4 · Snare L Triplet
       472: 100    // Ride R Triplet · Snare L 1/4
     };
@@ -25120,6 +25124,13 @@ body.tr-on #syncBar { display: none !important; }
     // Hi-Hat L Triplet · Snare R displaced endet bei 80 statt 120 (Erwin, 18.12.2026: „bis 80“, COORD_MAX_BY_ID)
     { key: 'r20261218-coord422', old: _oldRuns([[422, 422, {minBPM:30, maxBPM:120, step:10}]]) }
     ,
+    // Snare L Triplet · Kick displaced endet bei 80 statt 110 (Erwin, 18.12.2026: „bis 80 bpm“, COORD_MAX_BY_ID)
+    { key: 'r20261218-coord466', old: _oldRuns([[466, 466, {minBPM:30, maxBPM:110, step:10}]]) }
+    ,
+    // Ride R Triplet · Kick / Snare L Triplet · HH-Pedal / Ride R Triplet · HH-Pedal displaced
+    // enden bei 80 statt 110 (Erwin, 18.12.2026, Quiz, COORD_MAX_BY_ID)
+    { key: 'r20261218-coord451', old: _oldRuns([[451, 451, {minBPM:30, maxBPM:110, step:10}], [456, 456, {minBPM:30, maxBPM:110, step:10}], [461, 461, {minBPM:30, maxBPM:110, step:10}]]) }
+    ,
     // Rudiments in der Mischform: vorher durchgehend 1er-Schritte (Erwin, 03.11.2026)
     { key: 'r20261103-rudmix', old: _RUD_MIX_OLD }
     ,
@@ -25502,7 +25513,7 @@ body.tr-on #syncBar { display: none !important; }
   // lädt sich neu, sobald dort ein anderer Stempel steht — aber nur,
   // wenn gerade nicht gespielt wird. Damit muss DL_VERSION im
   // Systeme.io-Einbettungscode nie wieder angefasst werden.
-  var DL_BUILD = '20261218-163602';
+  var DL_BUILD = '20261218-164641';
   (function checkForUpdate() {
     function look() {
       if (typeof playing !== 'undefined' && playing) return;   // nicht mitten im Üben
